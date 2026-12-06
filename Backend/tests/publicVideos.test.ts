@@ -20,7 +20,7 @@ let auth: { Authorization: string };
 beforeAll(async () => {
   fs.mkdirSync(videoDir, { recursive: true });
   fs.mkdirSync(path.join(hlsDir, "360p"), { recursive: true });
-  fs.writeFileSync(path.join(hlsDir, "master.m3u8"), "#EXTM3U\n360p/index.m3u8\n");
+  fs.writeFileSync(path.join(hlsDir, "master.m3u8"), "#EXTM3U\n360p/index.m3u8\n480p/index.m3u8\n");
   fs.writeFileSync(path.join(hlsDir, "360p", "index.m3u8"), "#EXTM3U\nseg_000.ts\n");
   fs.writeFileSync(path.join(hlsDir, "360p", "seg_000.ts"), videoBytes);
   fs.mkdirSync(webDir, { recursive: true });
@@ -58,6 +58,7 @@ describe("question video delivery", () => {
     expect(available.body.ids).toEqual(["1_1", "1_2"]);
     const grant = await request(app).post("/api/content/hls/1_1/access").set(auth);
     expect(grant.status).toBe(200);
+    expect(grant.body.qualities).toEqual([360]);
     const master = await request(app).get(grant.body.url);
     expect(master.status).toBe(200);
     expect(master.text).toContain("360p/index.m3u8");
@@ -68,8 +69,14 @@ describe("question video delivery", () => {
     expect((await request(app).get(`${base}key.bin`)).status).toBe(404);
     expect((await request(app).get(`${base}../1_2/master.m3u8`)).status).toBe(404);
     expect((await request(app).get(grant.body.url.replace(/play\/[^/]+/, "play/invalid"))).status).toBe(404);
+    fs.mkdirSync(path.join(hlsDir, "480p"));
+    fs.writeFileSync(path.join(hlsDir, "480p", "index.m3u8"), "#EXTM3U\nseg_000.ts\n");
+    const multiQuality = await request(app).post("/api/content/hls/1_1/access").set(auth);
+    expect(multiQuality.body.qualities).toEqual([360, 480]);
+    expect((await request(app).get(multiQuality.body.url.replace("master.m3u8", "480p/index.m3u8"))).status).toBe(200);
     const mp4Grant = await request(app).post("/api/content/hls/1_2/access").set(auth);
     expect(mp4Grant.body.type).toBe("mp4");
+    expect(mp4Grant.body.qualities).toEqual([]);
     const mp4 = await request(app).get(mp4Grant.body.url).set("Range", "bytes=2-5");
     expect(mp4.status).toBe(206);
     expect(mp4.headers["content-range"]).toBe(`bytes 2-5/${videoBytes.length}`);

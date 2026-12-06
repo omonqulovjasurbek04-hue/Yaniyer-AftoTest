@@ -10,6 +10,7 @@ import { byId, tickets, topics, all, questions, progress, imgSrc, FREE_VID } fro
 import { fmt, shuffle, cx } from '../lib/utils.js';
 import { fetchWithAuth } from '../lib/api.js';
 import { videoDownloadLabel } from '../lib/videoDownload.js';
+import { preferredVideoQuality, saveVideoQuality, videoSource, VIDEO_QUALITIES } from '../lib/videoQuality.js';
 import videojs from 'video.js';
 import 'video.js/dist/video-js.css';
 
@@ -20,8 +21,12 @@ const getLogo = () => imgSrc('logo.webp');
 
 function VideoJsVideo({ src, poster, autoPlay, muted, onError, className }) {
   const hostRef = useRef(null);
+  const playerRef = useRef(null);
+  const qualityChangeRef = useRef(0);
   const onErrorRef = useRef(onError);
   const [playback, setPlayback] = useState(null);
+  const [qualityPreference, setQualityPreference] = useState(preferredVideoQuality);
+  const qualityPreferenceRef = useRef(qualityPreference);
   onErrorRef.current = onError;
 
   useEffect(() => {
@@ -32,8 +37,12 @@ function VideoJsVideo({ src, poster, autoPlay, muted, onError, className }) {
         if (!response.ok) throw new Error(`HLS access ${response.status}`);
         return response.json();
       })
-      .then(({ url, type }) => {
-        if (active) setPlayback({ src: new URL(url, new URL(APP.api, window.location.origin)).toString(), type });
+      .then(({ url, type, qualities }) => {
+        if (active) setPlayback({
+          src: new URL(url, new URL(APP.api, window.location.origin)).toString(),
+          type,
+          qualities: VIDEO_QUALITIES.filter(height => Array.isArray(qualities) && qualities.includes(height)),
+        });
       })
       .catch(error => { if (active) onErrorRef.current?.(error); });
     return () => { active = false; };
@@ -44,6 +53,7 @@ function VideoJsVideo({ src, poster, autoPlay, muted, onError, className }) {
     const element = document.createElement('video-js');
     element.className = 'video-js vjs-big-play-centered';
     hostRef.current.appendChild(element);
+    const source = videoSource(playback, qualityPreferenceRef.current);
     const player = videojs(element, {
       controls: true,
       fluid: true,
@@ -52,18 +62,49 @@ function VideoJsVideo({ src, poster, autoPlay, muted, onError, className }) {
       muted,
       playsinline: true,
       poster: poster || undefined,
-      sources: [{ src: playback.src, type: playback.type === 'hls' ? 'application/x-mpegURL' : 'video/mp4' }],
+      sources: [{ src: source.src, type: source.type }],
       controlBar: { pictureInPictureToggle: false },
     });
+    playerRef.current = player;
     player.on('error', () => onErrorRef.current?.(player.error()));
     return () => {
+      if (playerRef.current === player) playerRef.current = null;
       player.dispose();
     };
   }, [playback, poster, autoPlay, muted]);
 
+  const changeQuality = (event) => {
+    const preference = event.target.value;
+    qualityPreferenceRef.current = preference;
+    setQualityPreference(preference);
+    saveVideoQuality(preference);
+    const player = playerRef.current;
+    if (!player || !playback) return;
+    const source = videoSource(playback, preference);
+    if (player.currentSrc() === source.src) return;
+    const position = player.currentTime() || 0;
+    const wasPlaying = !player.paused();
+    const changeNumber = ++qualityChangeRef.current;
+    player.one('loadedmetadata', () => {
+      if (changeNumber !== qualityChangeRef.current) return;
+      if (position > 0) player.currentTime(Math.min(position, Math.max(0, (player.duration() || position + 1) - 0.25)));
+      if (wasPlaying) player.play()?.catch(() => {});
+    });
+    player.src({ src: source.src, type: source.type });
+  };
+
   return (
     <div className={`relative h-full w-full ${className || ''}`}>
       <div ref={hostRef} className="h-full w-full" />
+      {playback?.type === 'hls' && playback.qualities.length > 0 && (
+        <label className="absolute left-2 top-2 z-10 flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-xs font-semibold text-white">
+          <span>Sifat</span>
+          <select aria-label="Video sifati" className="bg-transparent text-white outline-none" value={videoSource(playback, qualityPreference).quality} onChange={changeQuality}>
+            <option className="bg-black text-white" value="auto">Avto</option>
+            {playback.qualities.map(height => <option className="bg-black text-white" key={height} value={height}>{height}p</option>)}
+          </select>
+        </label>
+      )}
     </div>
   );
 }
