@@ -15,6 +15,40 @@ const BTN =
 const BTNP = BTN + ' border-pri bg-pri text-onpri hover:bg-onpric';
 const getLogo = () => imgSrc('logo.webp');
 
+function PlayerJsVideo({ id, src, poster, autoPlay, muted, onError, className }) {
+  const hostRef = useRef(null);
+  const playerId = useRef(`playerjs-${id}-${Math.random().toString(36).slice(2)}`);
+
+  useEffect(() => {
+    let cancelled = false;
+    const mount = () => {
+      if (cancelled || !hostRef.current || typeof window.Playerjs !== 'function') return;
+      hostRef.current.replaceChildren();
+      try {
+        new window.Playerjs({
+          id: playerId.current,
+          file: src,
+          poster: poster || undefined,
+          autoplay: autoPlay ? 1 : 0,
+          mute: muted ? 1 : 0,
+          contextmenu: 0,
+        });
+      } catch {
+        onError?.();
+      }
+    };
+    if (typeof window.Playerjs === 'function') mount();
+    else window.addEventListener('PlayerjsAsync', mount, { once: true });
+    return () => {
+      cancelled = true;
+      window.removeEventListener('PlayerjsAsync', mount);
+      hostRef.current?.replaceChildren();
+    };
+  }, [src, poster, autoPlay, muted, onError]);
+
+  return <div ref={hostRef} id={playerId.current} className={className} onContextMenu={(event) => event.preventDefault()} />;
+}
+
 function special(p) {
   const st = S.stats();
   const f = {
@@ -448,22 +482,14 @@ export default function Quiz() {
       const src = vcRef.current.blob[q.id] || videoUrl(q);
       return (
         <div className="qimg relative block w-full overflow-hidden rounded-2xl border border-line bg-black">
-          <video
-            key={'v-' + q.id}
-            data-q={q.id}
+          <PlayerJsVideo
+            id={q.id}
             src={src}
             autoPlay
             muted={!!st.vidAuto[i]}
-            playsInline
-            controls
-            controlsList="nodownload noplaybackrate"
-            disablePictureInPicture
-            disableRemotePlayback
-            preload="auto"
-            poster={q.img || undefined}
-            onContextMenu={(event) => event.preventDefault()}
+            poster={q.img}
             onError={() => onVideoError(q, isBlob)}
-            className="block max-h-[42vh] w-full bg-black object-contain desk:max-h-[52vh]"
+            className="block min-h-[180px] max-h-[42vh] w-full bg-black desk:max-h-[52vh]"
           />
           <button
             onClick={() => {
