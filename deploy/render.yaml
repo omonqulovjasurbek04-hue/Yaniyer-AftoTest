@@ -31,9 +31,9 @@ services:
         sync: false
       # The site's public address: same origin for the browser (the static site rewrites /api/*).
       - key: CLIENT_URL
-        value: https://eavto-test-uz-ocux.onrender.com
+        value: https://eavto-test-uz-y3zp.onrender.com
       - key: PUBLIC_API_ORIGIN
-        value: https://eavto-test-uz-api-rgw9.onrender.com
+        value: https://eavto-test-uz-api-7p8o.onrender.com
       - key: REFRESH_COOKIE_SAMESITE
         value: strict
       # Static-site rewrite + Render's load balancer stand in front of the API.
@@ -66,7 +66,7 @@ services:
       # (the free plan has none that survives a deploy). The browser downloads video segments straight from
       # Neon through short-lived signed links, so video traffic does not count against Render.
       - key: STORAGE_DRIVER
-        value: s3
+        value: local
       - key: S3_BUCKET
         value: eavto-media
       # Neon project + branch scoped endpoint, eu-central-1
@@ -82,7 +82,7 @@ services:
         value: "true"
       # Neon Object Storage is configured; private video and file uploads use the admin panel.
       - key: MEDIA_UPLOAD_ENABLED
-        value: "true"
+        value: "false"
 
   - type: web
     name: eavto-test-uz
@@ -97,17 +97,17 @@ services:
       # The site's own /api (rewritten to the API below): the browser treats it as the same site, so the
       # SameSite session cookie is sent (onrender.com subdomains are different sites to a browser).
       - key: VITE_API_URL
-        value: https://eavto-test-uz-ocux.onrender.com/api
+        value: https://eavto-test-uz-y3zp.onrender.com/api
     routes:
       - type: rewrite
         source: /api/*
-        destination: https://eavto-test-uz-api-rgw9.onrender.com/api/*
+        destination: https://eavto-test-uz-api-7p8o.onrender.com/api/*
       - type: rewrite
         source: /sitemap.xml
-        destination: https://eavto-test-uz-api-rgw9.onrender.com/sitemap.xml
+        destination: https://eavto-test-uz-api-7p8o.onrender.com/sitemap.xml
       - type: rewrite
         source: /robots.txt
-        destination: https://eavto-test-uz-api-rgw9.onrender.com/robots.txt
+        destination: https://eavto-test-uz-api-7p8o.onrender.com/robots.txt
       # Client-side routing (React Router): every other path is the app.
       - type: rewrite
         source: /*
@@ -115,7 +115,7 @@ services:
     headers:
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' https: blob:; worker-src 'self' blob:; connect-src 'self' https://eavto-test-uz-api-rgw9.onrender.com https://br-mute-field-b99ij4pe.storage.c-7.eu-central-1.aws.neon.tech; frame-src https://www.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' https: blob:; worker-src 'self' blob:; connect-src 'self' https://eavto-test-uz-api-7p8o.onrender.com; frame-src https://www.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
