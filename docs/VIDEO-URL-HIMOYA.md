@@ -10,7 +10,7 @@
 
 Grant bilan birga backend `HttpOnly`, `Secure` (production), `SameSite=Strict` cookie beradi. Video URL tokeni va cookie bir foydalanuvchi sessiyasiga imzolangan. Backend MP4, HLS master, variant playlist va har bir segmentda ikkisini tekshiradi; URLning o‘zi boshqa brauzerda ishlamasligi kerak. Brauzer boshqa saytdan so‘rov yuborsa `Sec-Fetch-Site` tekshiruvi uni rad etadi. Javoblar `private, no-store`, tokenlar server logida yashiriladi.
 
-Shifrlangan savol HLS playlisti uchun `key.bin` ham shu URL va cookie tekshiruvidan o‘tadi. `media:encrypt-questions` skripti AES-128 paket tayyorlash uchun qo‘shildi, ammo hozirgi 20 ta lokal HLS paket avtomatik ravishda qayta shifrlanmagan. Skriptni playback serverdagi ayni `QUESTION_HLS_SECRET` yoki `MEDIA_SIGNING_SECRET` bilan, avval alohida sinovda ishga tushirish kerak; kalitni Git’ga yozmang.
+Shifrlangan savol HLS playlisti uchun `key.bin` ham shu URL va cookie tekshiruvidan o‘tadi. `media:encrypt-questions` skripti AES-128 paket tayyorlash uchun qo‘shildi. 2026-12-06 tekshiruvda 46 ta lokal variant playlistidan faqat `1_1` paketidagi bittasi shifrlangan; qolgan paketlar hali shifrlanmagan. Bu paketning kaliti production server kaliti bilan mosligi ham tasdiqlanmagan. Skriptni playback serverdagi ayni `QUESTION_HLS_SECRET` yoki `MEDIA_SIGNING_SECRET` bilan, avval alohida sinovda ishga tushirish kerak; kalitni Git’ga yozmang.
 
 Bu cookie va URLni birga ko‘chirgan texnik foydalanuvchini yoki ekran yozuvini to‘liq to‘xtatmaydi. Grant 15 daqiqagacha amal qiladi; sessiya bekor qilingandan keyin eski grant shu muddat tugaguncha ishlashi mumkin. Mehmon uchun ochiq Bilet 1 videolari pullik kurs kontenti bilan bir xil maxfiylik darajasida emas.
 
