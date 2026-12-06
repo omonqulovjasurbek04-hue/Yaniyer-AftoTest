@@ -11,7 +11,7 @@ Kod ko‘rigi: 2026-12-06. Bu hujjat ochiq ishlarni saqlaydi; butun loyiha xavfs
 
 ## P1 — media va ruxsatlar
 
-- [ ] Ommaviy GitHub repo `Data/videos/*.mp4` fayllarini anonim raw URL orqali ochib beradi (2026-12-06 `1_1.mp4` uchun `200 OK`). Media fayllarni yopiq storage'ga ko‘chirish, repo ko‘rinishi va Git tarixini egasi bilan hal qilish; backenddagi imzolangan URL bu manbani yopa olmaydi.
+- [ ] Repo private qilinganidan keyin `Data/videos/1_1.mp4` anonim raw URL `404` qaytardi. MP4/HLS fayllar hali Git tarixida; ularni yopiq media storage'ga ko‘chirish va tarixni qayta yozish bo‘yicha alohida reja qilish qoldi. Oldin tarqalgan nusxalarni qaytarib bo‘lmaydi.
 - [ ] Savol HLS uchun AES-128 paketlash kodi va sessiyaga bog‘langan kalit endpointi testdan o‘tdi; 46 ta lokal variant playlistidan faqat `1_1` dagi bittasida AES belgisi topildi. Qolgan paketlarni production kalitiga mos shifrlash, yopiq storage'ga joylash va playbackni tekshirish qoldi. Kalitni olgan foydalanuvchi uni nusxalay oladi.
 - [ ] HLS savol videolari uchun backendda tarif/ruxsatni tekshirish. Hozir `/api/content/hls/:id/access` faqat loginni tekshiradi; frontenddagi `L.hasVideo()` pullik kontent himoyasi emas. Bilet 1 va pullik biletlar siyosatini serverdagi mavjud entitlement bilan bog‘lash, ruxsatsiz, boshqa user, muddati tugagan va bekor qilingan sessiya testlarini qo‘shish.
 - [ ] Frontend/src/lib/api.js fetchWithAuth ixtiyoriy URLga bearer token qo‘shadi. questions.js tashqi fallback URL ham beradi. Tokenni faqat ishonchli API origin/pathga yuborish, tashqi CDN so‘rovida Authorization bo‘lmasligini tekshirish.
@@ -22,6 +22,7 @@ Kod ko‘rigi: 2026-12-06. Bu hujjat ochiq ishlarni saqlaydi; butun loyiha xavfs
 
 ## P1 — chiqarish va sinov
 
+- [ ] Repo private qilingach Render GitHub integratsiyasi yangi commitni olishini qayta deploy bilan tekshirish. Joriy frontend va API 200 qaytardi, ammo boshqaruv sahifasi javob bermagani uchun yangi deploy sinovi yakunlanmadi.
 - [ ] Render repository/branch, live URL va commitni qayta tasdiqlash. Avvalgi chatda turli Render manzillari aralashtirilgan. /playerjs.js 200, haqiqiy JS MIME va playbackni tekshirish; oldingi 404 natijasini bugungi fakt deb qabul qilmaslik.
 - [ ] PostgreSQL integratsion testlarni ajratilgan bazada ishga tushirish: oldingi media sinovlarida 10 test skip bo‘lgan.
 - [ ] Dependency advisorylarni qayta tekshirish va ta’sirini baholash. Oldingi audit React Router, Zod, glob/minimatch haqida ogohlantirgan; joriy exploit mavjudligi tasdiqlanmagan.

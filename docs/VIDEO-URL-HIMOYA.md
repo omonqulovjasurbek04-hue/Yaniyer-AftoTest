@@ -4,7 +4,7 @@
 
 - Frontend Video.js orqali savol videosini o‘ynatadi. Render hozir 20 ta MP4 manbadan foydalanadi; HLS paketlari lokal `Data/hls` ichida, production’da yo‘q.
 - `/api/content/hls/:id/access` login yoki mehmon sessiyasini tekshirib, bitta video uchun odatda 5 daqiqalik (server sozlamasida ko‘pi bilan 15 daqiqalik) imzolangan manzil beradi. MP4 va HLS manifest/segment so‘rovlari shu grant bilan bog‘langan.
-- 2026-12-06 tekshiruvda GitHub raw’dagi `Data/videos/1_1.mp4` anonim `HEAD` so‘roviga `200 OK` qaytardi. Repo ommaviy turganida backend himoyasini shu manba orqali chetlab o‘tish mumkin. Bu eng katta qolgan xavf.
+- 2026-12-06 repo private qilinishidan oldin GitHub raw’dagi `Data/videos/1_1.mp4` anonim so‘rovga `200 OK` qaytargan. Repo private qilingach, shu anonim manzil `404` qaytardi. Oldin olingan nusxalar va keshlarga ta’sir qilishning iloji yo‘q.
 
 ## Joriy yechim
 
@@ -25,7 +25,7 @@ Bu cookie va URLni birga ko‘chirgan texnik foydalanuvchini yoki ekran yozuvini
 
 ## Keyingi zarur ishlar
 
-1. Repozitoriyni private qilish bo‘yicha egasi qarorini olish. Manba MP4/HLS fayllarni Git tarixidan ham olib, yopiq object storage’ga ko‘chirish kerak. Git tarixini qayta yozish hamma klonlarga ta’sir qiladi va alohida reja talab etadi. Oldin ommaviy bo‘lgan fayllar nusxalari yoki keshlari yo‘qolishini kafolatlab bo‘lmaydi.
+1. Repo private qilindi. Manba MP4/HLS fayllarni Git tarixidan ajratib, yopiq object storage’ga ko‘chirish kerak. Git tarixini qayta yozish hamma klonlarga ta’sir qiladi va alohida reja talab etadi. Oldin ommaviy bo‘lgan fayllar nusxalari yoki keshlari yo‘qolishini kafolatlab bo‘lmaydi.
 2. 20 ta HLS paketini yopiq storage’ga joylash, backendda manifest/segmentlarni shu storage’dan ruxsat bilan uzatish va sifat tanlashni real brauzerlarda sinash. `Data/hls` production’da bo‘lmaguncha sifat menyusi chiqmaydi.
 3. Lokal HLS paketlarni AES-128 bilan qayta tayyorlash, yopiq storage’ga o‘tkazish va kalit endpointi bilan real brauzerda sinash. Yuqori qiymatli pullik kontent uchun Widevine/FairPlay/PlayReady DRM xizmatini alohida baholash; narx va qurilma mosligini oldindan tekshirish.
 4. Anonim, boshqa sessiya, muddati o‘tgan va ko‘chirilgan URL holatlarini staging’da sinash; real mobil/Safari playback va 15 daqiqalik muddat oxirini tekshirish.
