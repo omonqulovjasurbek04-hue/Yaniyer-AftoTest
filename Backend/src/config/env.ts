@@ -104,6 +104,8 @@ export const env = {
   MEDIA_DIR: process.env.MEDIA_DIR || "storage/private",
   // Falls back to a value derived from JWT_SECRET; set explicitly in production.
   MEDIA_SIGNING_SECRET: process.env.MEDIA_SIGNING_SECRET || "",
+  // Seeds the AES-128 keys for the public question clips; falls back to MEDIA_SIGNING_SECRET.
+  QUESTION_HLS_SECRET: process.env.QUESTION_HLS_SECRET || "",
   MEDIA_URL_TTL_SECONDS: parseInt(process.env.MEDIA_URL_TTL_SECONDS || "300", 10),
   // An adaptive (HLS) video asks for a new segment every few seconds for the whole lesson, so its link lives longer.
   MEDIA_HLS_TTL_SECONDS: parseInt(process.env.MEDIA_HLS_TTL_SECONDS || "14400", 10),

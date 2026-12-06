@@ -47,7 +47,7 @@ describe("session-bound authentication", () => {
     await authMiddleware(req, res, next);
 
     expect(next).toHaveBeenCalledOnce();
-    expect(req.user).toEqual({ userId: payload.userId, role: payload.role });
+    expect(req.user).toEqual({ userId: payload.userId, role: payload.role, sessionId: payload.sid });
     expect(mocks.findActiveRefreshToken).toHaveBeenCalledWith({
       where: {
         userId: payload.userId,

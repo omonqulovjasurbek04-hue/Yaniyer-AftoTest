@@ -18,6 +18,7 @@
     "smoke": "node scripts/prod-smoke.mjs",
     "create-superadmin": "tsx src/scripts/createSuperadmin.ts",
     "media:import": "tsx src/scripts/importLessonVideo.ts",
+    "media:encrypt-questions": "tsx src/scripts/encryptQuestionHls.ts",
     "media:sync-r2": "tsx src/scripts/syncImagesToR2.ts",
     "test": "vitest run",
     "prisma:deploy": "prisma migrate deploy"

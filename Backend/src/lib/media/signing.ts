@@ -6,6 +6,8 @@ export interface MediaClaims {
   kind: MediaKind;
   assetId: string;
   userId: string;
+  /** Optional access-session family for browser-bound playback grants. */
+  sessionId?: string;
   /** Unix seconds. */
   exp: number;
 }
@@ -36,7 +38,7 @@ export const verifyMediaToken = (secret: string, token: string, nowSeconds: numb
   if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
   try {
     const c = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as MediaClaims;
-    if ((c.kind !== "VIDEO" && c.kind !== "FILE") || !c.assetId || !c.userId || typeof c.exp !== "number") return null;
+    if ((c.kind !== "VIDEO" && c.kind !== "FILE") || !c.assetId || !c.userId || typeof c.exp !== "number" || (c.sessionId !== undefined && (typeof c.sessionId !== "string" || !c.sessionId))) return null;
     return c.exp > nowSeconds ? c : null;
   } catch {
     return null;

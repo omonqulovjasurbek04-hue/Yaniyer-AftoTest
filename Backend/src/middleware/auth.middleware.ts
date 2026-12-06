@@ -5,7 +5,7 @@ import { prisma } from "../config/database";
 import { hasActiveSession } from "../services/session.service";
 
 export interface AuthRequest extends Request {
-  user?: { userId: string; role: string };
+  user?: { userId: string; role: string; sessionId: string };
 }
 
 /**
@@ -44,7 +44,7 @@ export const authMiddleware = async (req: AuthRequest, res: Response, next: Next
       error(res, "Account is disabled", 403);
       return;
     }
-    req.user = { userId: user.id, role: user.role };
+    req.user = { userId: user.id, role: user.role, sessionId: payload.sid };
     next();
   } catch (err) {
     next(err);
@@ -67,7 +67,7 @@ export const optionalAuthMiddleware = async (req: AuthRequest, _res: Response, n
       }),
       hasActiveSession(payload.userId, payload.sid, payload.tv),
     ]);
-    if (user && user.isActive && user.tokenVersion === payload.tv && activeSession) req.user = { userId: user.id, role: user.role };
+    if (user && user.isActive && user.tokenVersion === payload.tv && activeSession) req.user = { userId: user.id, role: user.role, sessionId: payload.sid };
   } catch {
     // treated as guest
   }
