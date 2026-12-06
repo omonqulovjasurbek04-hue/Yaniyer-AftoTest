@@ -42,6 +42,7 @@ function Gate() {
 
   if (licState === 'none') return <Auth />;
   if (licState !== 'ok' && licState !== 'free') return <Lock st={licState} />;
+  if (loc.pathname === '/auth') return <Auth />;
 
   if (licState === 'free') {
     const seg = loc.pathname.split('/').filter(Boolean);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 import Icon from '../components/Icon.jsx';
 import { PageHead } from '../components/ui.jsx';
@@ -9,8 +10,10 @@ import { money } from '../lib/utils.js';
 export default function Tariffs() {
   const { t, plan, isFree, hasAccount, toast, recheck } = useApp();
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
 
   const buy = (key) => {
+    if (L.isGuest()) { navigate('/auth'); return; }
     const u = String(APP.telegram || '')
       .trim()
       .replace(/^@/, '')

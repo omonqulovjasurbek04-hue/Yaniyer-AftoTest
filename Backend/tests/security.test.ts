@@ -196,6 +196,10 @@ import { redactUrl } from "../src/utils/redact";
 describe("log redaction", () => {
   it("hides tokens and secrets that appear in URLs", () => {
     expect(redactUrl("/api/media/stream/abc.def")).toBe("/api/media/stream/[redacted]");
+    expect(redactUrl("/api/media/hls/abc.def/master.m3u8")).toBe("/api/media/hls/[redacted]/master.m3u8");
+    expect(redactUrl("https://api.example/api/media/hls/abc.def/720p/seg_1.ts")).toBe(
+      "https://api.example/api/media/hls/[redacted]/720p/seg_1.ts"
+    );
     expect(redactUrl("/reset?token=abc123&x=1")).toBe("/reset?token=[redacted]&x=1");
     expect(redactUrl("/api/courses?page=2")).toBe("/api/courses?page=2");
   });

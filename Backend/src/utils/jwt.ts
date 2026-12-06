@@ -6,6 +6,8 @@ export interface JwtPayload {
   role: string;
   /** Must match User.tokenVersion, otherwise the token was revoked. */
   tv: number;
+  /** Refresh-token family that owns this access token. */
+  sid: string;
 }
 
 // Separate audiences, so a token minted for one purpose is never accepted for another.
@@ -20,10 +22,10 @@ export const generateToken = (payload: JwtPayload): string => {
 
 export const verifyToken = (token: string): JwtPayload => {
   const decoded = jwt.verify(token, env.JWT_SECRET, { audience: ACCESS_AUDIENCE });
-  if (typeof decoded === "string" || !decoded.userId || !decoded.role || typeof decoded.tv !== "number") {
+  if (typeof decoded === "string" || !decoded.userId || !decoded.role || typeof decoded.tv !== "number" || typeof decoded.sid !== "string" || !decoded.sid) {
     throw new Error("Invalid token payload");
   }
-  return { userId: String(decoded.userId), role: String(decoded.role), tv: decoded.tv };
+  return { userId: String(decoded.userId), role: String(decoded.role), tv: decoded.tv, sid: decoded.sid };
 };
 
 /** Proof that the password step of a 2FA login succeeded; only exchangeable for a session together with a TOTP code. */

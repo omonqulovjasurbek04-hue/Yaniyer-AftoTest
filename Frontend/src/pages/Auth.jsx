@@ -20,7 +20,7 @@ function PasswordField({ label, name, complete }) {
 export default function Auth() {
   const { t, refresh, toast } = useApp();
   const navigate = useNavigate();
-  const [reg, setReg] = useState(false);
+  const [reg, setReg] = useState(() => L.isGuest());
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const change = value => { setReg(value); setErr(''); };
@@ -67,8 +67,13 @@ export default function Auth() {
           <small className="text-center text-mute">{t(reg ? 'regNote' : 'loginIntro')}</small>
         </form>
         <small className="text-center text-mute">{t('or')}</small>
-        <button className={btn} onClick={() => { L.startFree(); enter(); }}><Icon name="user" />{t('guestBtn')}</button>
-        <small className="text-center text-mute">{t('guestNote')}</small>
+        {!L.hasAccount() && <button className={btn} disabled={busy} onClick={async () => {
+          setBusy(true); setErr('');
+          try { await L.guest(); enter(); }
+          catch (error) { setErr(errText(t, error.code)); }
+          finally { setBusy(false); }
+        }}><Icon name="user" />{t('guestBtn')}</button>}
+        {!L.hasAccount() && <small className="text-center text-mute">{t('guestNote')}</small>}
         <small className="text-center">{t(reg ? 'haveAccount' : 'noAcc')} <button onClick={() => change(!reg)} className="text-acc">{t(reg ? 'tabLogin' : 'tabReg')}</button></small>
       </section>
     </main>

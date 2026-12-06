@@ -79,6 +79,8 @@ describe.skipIf(!enabled)("connected devices", () => {
     expect(out.status).toBe(200);
     expect(out.body.data.current).toBe(false);
     expect((await request(app).post("/api/auth/refresh").set(xhr).set("Cookie", `eavto_rt=${a.cookie}`)).status).toBe(401);
+    expect((await request(app).get("/api/auth/me").set({ Authorization: `Bearer ${a.token}` })).status).toBe(401);
+    expect((await request(app).get("/api/auth/me").set({ Authorization: `Bearer ${b.token}` })).status).toBe(200);
     // Another user's device id is not found.
     expect((await request(app).delete(`/api/auth/devices/00000000-0000-4000-8000-000000000000`).set(as(b))).status).toBe(404);
   });

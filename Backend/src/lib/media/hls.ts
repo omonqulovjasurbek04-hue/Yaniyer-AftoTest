@@ -16,7 +16,7 @@ export interface Rendition {
 
 /** Highest first. Only renditions not taller than the original are produced (no upscaling). */
 export const LADDER: Rendition[] = [
-  { height: 1080, videoKbps: 5000 },
+  { height: 1280, videoKbps: 6500 },
   { height: 720, videoKbps: 2800 },
   { height: 480, videoKbps: 1400 },
   { height: 360, videoKbps: 800 },
@@ -71,7 +71,7 @@ const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
  * One ffmpeg pass encodes every rendition; keyframes every SEGMENT_SECONDS keep the segments aligned,
  * which is what lets the player switch quality at any segment boundary.
  */
-export const transcodeToHls = async (input: string, outDir: string): Promise<ProbeResult & { renditions: number[] }> => {
+export const transcodeToHls = async (input: string, outDir: string, keyInfoPath?: string): Promise<ProbeResult & { renditions: number[] }> => {
   const info = await probe(input);
   // ffmpeg writes the paths it is given into master.m3u8; Windows backslashes would end up in the URLs.
   const out = outDir.split(path.sep).join("/");
@@ -91,6 +91,9 @@ export const transcodeToHls = async (input: string, outDir: string): Promise<Pro
     "-force_key_frames", `expr:gte(t,n_forced*${SEGMENT_SECONDS})`, "-sc_threshold", "0",
   );
   if (info.hasAudio) args.push("-c:a", "aac", "-b:a", "128k", "-ac", "2");
+  // AES-128: every segment is encrypted and the playlist points at the key URI written in this file.
+  // The key itself is derived server-side at playback time, so it is never stored with the media.
+  if (keyInfoPath) args.push("-hls_key_info_file", keyInfoPath);
   args.push(
     "-f", "hls",
     "-hls_time", String(SEGMENT_SECONDS),

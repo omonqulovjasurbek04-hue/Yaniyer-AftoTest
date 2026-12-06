@@ -12,7 +12,7 @@ async function load(session) {
   acceptToken(session.token, session.user.id);
   const [progress, plan] = await Promise.all([request('/me/avtotest'), request('/me/avtotest-plan')]);
   useProgress(session.user.id, progress);
-  account = { id: session.user.id, ...plan, lastCheck: Date.now() };
+  account = { id: session.user.id, guest: !!session.user.guest, ...plan, lastCheck: Date.now() };
   applyProfile(session.user);
   S.raw.set('backendSession', '1');
   S.raw.del('free');
@@ -32,17 +32,19 @@ async function signIn(action, login, password, name) {
 }
 export const L = {
   get: () => account,
-  state: () => account ? (L.plan() === 'free' ? 'free' : 'ok') : S.raw.get('free') ? 'free' : 'none',
+  state: () => account ? (L.plan() === 'free' ? 'free' : 'ok') : 'none',
   plan: () => account && (!account.expires || account.expires > Date.now()) ? account.plan : 'free',
   hasAccount: () => !!account,
-  startFree: () => S.raw.set('free', '1'),
+  startFree: () => L.guest(),
   stopFree: () => S.raw.del('free'),
+  guest: async () => load(await request('/auth/guest', 'POST')),
+  isGuest: () => !!account?.guest,
   hasVideo: () => L.plan() === 'video',
   daysLeft: () => account?.expires ? Math.max(0, Math.ceil((account.expires - Date.now()) / 86400000)) : 0,
   touch() {},
   due: () => account && Date.now() - account.lastCheck > APP.checkEveryHours * 3600000,
   login: (login, pass) => signIn('login', login, pass),
-  register: (login, pass, name) => signIn('register', login, pass, name),
+  register: (login, pass, name) => signIn(account?.guest ? 'guest/upgrade' : 'register', login, pass, name),
   async updateProfile(changes) {
     const { user } = await request('/users/me', 'PUT', changes);
     applyProfile(user);

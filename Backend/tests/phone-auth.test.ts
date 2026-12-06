@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { normalizeUzPhone } from "../src/lib/phone";
@@ -34,6 +35,25 @@ describe.skipIf(!enabled)("phone sign-up and sign-in", () => {
       await prisma.user.deleteMany({ where: { id: { in: ids } } });
       await prisma.$disconnect();
     }
+  });
+
+  it("issues a USER guest token and upgrades the same account before checkout", async () => {
+    const guest = await request(app).post("/api/auth/guest").set("X-Requested-With", "XMLHttpRequest");
+    expect(guest.status).toBe(201);
+    const guestId = guest.body.data.user.id;
+    ids.push(guestId);
+    expect(guest.body.data.user).toMatchObject({ role: "USER", guest: true });
+    expect(guest.body.data.token).toEqual(expect.any(String));
+    const { createOrder } = await import("../src/services/order.service");
+    await expect(createOrder(guestId, crypto.randomUUID())).rejects.toMatchObject({ status: 400 });
+    const upgrade = await request(app).post("/api/auth/guest/upgrade")
+      .set("Authorization", `Bearer ${guest.body.data.token}`)
+      .send({ name: "Guest Upgraded", nickname: `guest${tail}`, password: PASSWORD });
+    expect(upgrade.status).toBe(200);
+    expect(upgrade.body.data.user).toMatchObject({ id: guestId, role: "USER", guest: false });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: guestId } })).studentNumber).toBeNull();
+    expect((await request(app).get("/api/auth/me").set("Authorization", `Bearer ${guest.body.data.token}`)).status).toBe(401);
+    expect((await login({ nickname: `guest${tail}`, password: PASSWORD })).status).toBe(200);
   });
 
   it("registers with a phone number only and stores it in canonical form", async () => {

@@ -1,14 +1,15 @@
 import "dotenv/config";
 import { defineConfig } from "vitest/config";
 
-const testDb = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
+// Never inherit an application's (possibly production) database for test writes.
+const testDb = process.env.TEST_DATABASE_URL;
 
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     // Integration tests run against a real PostgreSQL given by TEST_DATABASE_URL (skipped if unset).
     env: {
-      ...(testDb ? { DATABASE_URL: testDb } : {}),
+      DATABASE_URL: testDb || "postgresql://unused:unused@127.0.0.1:1/disabled_tests",
       NODE_ENV: "test",
       // Most suites test features, not the paywall: they run with everything open. The access suites
       // (enforce, media.access, refund, review-fixes) switch enforcement on themselves.

@@ -32,6 +32,7 @@ export default function Profile() {
         }
       />
 
+      {L.isGuest() && <Link to="/auth" className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] border border-pri bg-pri px-5 font-fh text-[15px] font-bold leading-5 text-onpri">{t('tabReg')}</Link>}
       {isFree && !hasAccount ? (
         <section className="flex items-center gap-3.5 rounded-2xl border border-line bg-low p-4">
           <span className="grid h-14 w-14 flex-none place-items-center rounded-full border border-secline bg-pric text-acc">

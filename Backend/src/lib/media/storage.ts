@@ -124,8 +124,7 @@ export const makeTempDir = async (): Promise<string> => {
  * Stores a finished HLS folder under a new random folder key and returns it ("<uuid>"); the files
  * become "<uuid>/master.m3u8", "<uuid>/720p/seg_0.ts", … The scratch folder is removed afterwards.
  */
-export const commitFolder = async (dir: string, files: { rel: string; contentType: string }[]): Promise<{ folder: string; bytes: number }> => {
-  const folder = crypto.randomUUID();
+export const commitFolder = async (dir: string, files: { rel: string; contentType: string }[], folder: string = crypto.randomUUID()): Promise<{ folder: string; bytes: number }> => {
   let bytes = 0;
   const stored: string[] = [];
   try {

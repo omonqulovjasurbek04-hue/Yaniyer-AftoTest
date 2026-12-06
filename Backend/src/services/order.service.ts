@@ -25,6 +25,10 @@ export const listOwnOrders = (userId: string) =>
  * nothing price-related is accepted from the client. Order items snapshot the price paid.
  */
 export const createOrder = async (userId: string, packageId: string, couponCode?: string) => {
+  const buyer = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true, googleId: true } });
+  if (!buyer || (!buyer.passwordHash && !buyer.googleId)) {
+    throw badRequest("Create a login for your guest account before checkout");
+  }
   const q = await quote(packageId, couponCode);
   if (couponCode && !q.couponApplied) throw badRequest(`Coupon cannot be applied (${q.couponRejection})`);
 

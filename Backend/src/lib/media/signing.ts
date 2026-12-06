@@ -20,6 +20,14 @@ export const signMediaToken = (secret: string, claims: MediaClaims): string => {
   return `${payload}.${mac(secret, payload)}`;
 };
 
+/**
+ * AES-128 key for one HLS asset, derived from the server secret and the asset's storage key instead
+ * of being stored. The playlists can then be encrypted without putting the key in the bucket, the
+ * database, or source control, and rotating the secret rotates every key at once.
+ */
+export const deriveHlsKey = (secret: string, storageKey: string): Buffer =>
+  crypto.createHmac("sha256", secret).update(`hls-aes-128:${storageKey}`).digest().subarray(0, 16);
+
 export const verifyMediaToken = (secret: string, token: string, nowSeconds: number = Math.floor(Date.now() / 1000)): MediaClaims | null => {
   const [payload, signature, extra] = token.split(".");
   if (!payload || !signature || extra !== undefined) return null;

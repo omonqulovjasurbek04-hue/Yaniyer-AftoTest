@@ -178,10 +178,13 @@ describe.skipIf(!enabled)("auth hardening", () => {
 
     it("logout revokes this device's refresh token and clears the cookie", async () => {
       const u = await register("logout");
+      const other = await api().post("/api/auth/login").send({ email: u.email, password: PASSWORD });
       const out = await api().post("/api/auth/logout").set(xhr).set("Cookie", `eavto_rt=${u.cookie}`);
       expect(out.status).toBe(200);
       expect((out.headers["set-cookie"] as unknown as string[]).join(";")).toMatch(/eavto_rt=;/);
       expect((await refresh(u.cookie)).status).toBe(401);
+      expect((await api().get("/api/auth/me").set(bearer(u.token))).status).toBe(401);
+      expect((await api().get("/api/auth/me").set(bearer(other.body.data.token))).status).toBe(200);
     });
 
     it("logout-all, password change and password reset revoke every refresh token", async () => {
@@ -225,6 +228,7 @@ describe.skipIf(!enabled)("auth hardening", () => {
     it("an expired refresh token is refused", async () => {
       const u = await register("expired");
       await prisma.refreshToken.updateMany({ where: { userId: u.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      expect((await api().get("/api/auth/me").set(bearer(u.token))).status).toBe(401);
       expect((await refresh(u.cookie)).status).toBe(401);
     });
   });

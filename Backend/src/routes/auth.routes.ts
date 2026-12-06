@@ -26,6 +26,8 @@ const requireXhr = (req: Request, res: Response, next: NextFunction) => {
 };
 
 router.post("/register", authRateLimiter, asyncHandler(authController.register));
+router.post("/guest", requireXhr, authRateLimiter, asyncHandler(authController.guest));
+router.post("/guest/upgrade", asyncHandler(authMiddleware), authRateLimiter, asyncHandler(authController.upgradeGuest));
 router.post("/login", authRateLimiter, asyncHandler(authController.login));
 router.post("/2fa/login", authRateLimiter, asyncHandler(authController.loginTwoFactor));
 router.post("/refresh", requireXhr, refreshRateLimiter, asyncHandler(authController.refresh));

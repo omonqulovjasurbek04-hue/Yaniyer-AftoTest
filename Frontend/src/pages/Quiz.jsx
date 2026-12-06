@@ -6,47 +6,76 @@ import { CB, PageHead, Tabs, TopBar } from '../components/ui.jsx';
 import { APP } from '../lib/config.js';
 import { S } from '../lib/store.js';
 import { L } from '../lib/license.js';
-import { byId, tickets, topics, all, questions, progress, videoUrl, imgSrc, FREE_VID } from '../lib/questions.js';
+import { byId, tickets, topics, all, questions, progress, imgSrc, FREE_VID } from '../lib/questions.js';
 import { fmt, shuffle, cx } from '../lib/utils.js';
 import { fetchWithAuth } from '../lib/api.js';
+import { videoDownloadLabel } from '../lib/videoDownload.js';
+import videojs from 'video.js';
+import 'video.js/dist/video-js.css';
 
 const BTN =
   'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-line bg-card px-5 font-fh text-[15px] font-bold leading-5 transition-colors hover:bg-high disabled:opacity-50';
 const BTNP = BTN + ' border-pri bg-pri text-onpri hover:bg-onpric';
 const getLogo = () => imgSrc('logo.webp');
 
-function PlayerJsVideo({ id, src, poster, autoPlay, muted, onError, className }) {
+const PLAYBACK_MARK = (() => {
+  const key = 'eavto-playback-mark';
+  const saved = window.sessionStorage?.getItem(key);
+  if (saved) return saved;
+  const value = (globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)).slice(0, 8).toUpperCase();
+  window.sessionStorage?.setItem(key, value);
+  return value;
+})();
+
+function VideoJsVideo({ src, poster, autoPlay, muted, onError, className }) {
   const hostRef = useRef(null);
-  const playerId = useRef(`playerjs-${id}-${Math.random().toString(36).slice(2)}`);
+  const onErrorRef = useRef(onError);
+  const [playback, setPlayback] = useState(null);
+  onErrorRef.current = onError;
 
   useEffect(() => {
-    let cancelled = false;
-    const mount = () => {
-      if (cancelled || !hostRef.current || typeof window.Playerjs !== 'function') return;
-      hostRef.current.replaceChildren();
-      try {
-        new window.Playerjs({
-          id: playerId.current,
-          file: src,
-          poster: poster || undefined,
-          autoplay: autoPlay ? 1 : 0,
-          mute: muted ? 1 : 0,
-          contextmenu: 0,
-        });
-      } catch {
-        onError?.();
-      }
-    };
-    if (typeof window.Playerjs === 'function') mount();
-    else window.addEventListener('PlayerjsAsync', mount, { once: true });
-    return () => {
-      cancelled = true;
-      window.removeEventListener('PlayerjsAsync', mount);
-      hostRef.current?.replaceChildren();
-    };
-  }, [src, poster, autoPlay, muted, onError]);
+    let active = true;
+    setPlayback(null);
+    fetchWithAuth(`${APP.api}/content/hls/${encodeURIComponent(src)}/access`, { method: 'POST' })
+      .then(async response => {
+        if (!response.ok) throw new Error(`HLS access ${response.status}`);
+        return response.json();
+      })
+      .then(({ url, type }) => {
+        if (active) setPlayback({ src: new URL(url, new URL(APP.api, window.location.origin)).toString(), type });
+      })
+      .catch(error => { if (active) onErrorRef.current?.(error); });
+    return () => { active = false; };
+  }, [src]);
 
-  return <div ref={hostRef} id={playerId.current} className={className} onContextMenu={(event) => event.preventDefault()} />;
+  useEffect(() => {
+    if (!playback) return;
+    const element = document.createElement('video-js');
+    element.className = 'video-js vjs-big-play-centered';
+    hostRef.current.appendChild(element);
+    const player = videojs(element, {
+      controls: true,
+      fluid: true,
+      preload: 'metadata',
+      autoplay: autoPlay,
+      muted,
+      playsinline: true,
+      poster: poster || undefined,
+      sources: [{ src: playback.src, type: playback.type === 'hls' ? 'application/x-mpegURL' : 'video/mp4' }],
+      controlBar: { pictureInPictureToggle: false },
+    });
+    player.on('error', () => onErrorRef.current?.(player.error()));
+    return () => {
+      player.dispose();
+    };
+  }, [playback, poster, autoPlay, muted]);
+
+  return (
+    <div className={`relative h-full w-full ${className || ''}`}>
+      <div ref={hostRef} className="h-full w-full" />
+      <span className="pointer-events-none absolute bottom-2 right-2 z-10 rounded bg-black/45 px-1.5 py-0.5 text-[10px] font-medium text-white/60">{PLAYBACK_MARK}</span>
+    </div>
+  );
 }
 
 function special(p) {
@@ -337,7 +366,7 @@ export default function Quiz() {
   const left = cfg.c.limit ? cfg.c.limit - (st.done ? st.spent || 0 : elapsed()) : 0;
   const warn = !!cfg.c.limit && left <= 60;
   const timeText = fmt(cfg.c.limit ? left : st.done ? st.spent || 0 : elapsed());
-  const vdText = vd.total ? (vd.done < vd.total ? `⬇ ${vd.done}/${vd.total}` : '▶ ' + vd.total) : '';
+  const vdText = videoDownloadLabel(vd).replace('Yuklandi:', 'Video tayyor:');
 
   let nextLbl;
   if (st.done) nextLbl = last ? t('result') : t('nextQ');
@@ -389,33 +418,32 @@ export default function Quiz() {
         vc.alive = false;
       };
     }
-    const isAllowed = (q) => !!(cfg.c.video && q.vid && !APP.unavailableVideos.includes(q.vid) && (FREE_VID.includes(q.ticket) || L.hasVideo()));
-    const order = cfg.ids
+    const isAllowed = (q) => !!(cfg.c.video && q.vid && (FREE_VID.includes(q.ticket) || L.hasVideo()));
+    const candidates = cfg.ids
       .map((_, k) => (k + stRef.current.i) % n())
       .map((k) => Q(k))
       .filter((qq) => qq && isAllowed(qq));
-    vc.total = order.length;
+    const order = candidates.filter(qq => !APP.unavailableVideos.includes(qq.vid));
+    vc.total = candidates.length;
+    vc.unavailable = candidates.length - order.length;
+    vc.failed = 0;
     if (!vc.total) return () => (vc.alive = false);
-    setVd({ total: vc.total, done: 0 });
-    let p = 0;
-    const one = async () => {
-      while (vc.alive && p < order.length) {
-        const qq = order[p++];
-        try {
-          const r = await fetchWithAuth(videoUrl(qq), vc.ctl ? { signal: vc.ctl.signal } : {});
-          if (!r.ok) throw new Error(r.status);
-          const b = await r.blob();
-          if (!vc.alive) return;
-          vc.blob[qq.id] = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
-        } catch (e) {
-          if (!vc.alive) return;
-        }
-        vc.done++;
-        if (vc.alive) setVd({ total: vc.total, done: vc.done });
-      }
-    };
-    one();
-    one();
+    setVd({ total: vc.total, done: 0, failed: 0, unavailable: vc.unavailable });
+    fetchWithAuth(`${APP.api}/content/hls/availability`, { signal: vc.ctl?.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error(`HLS availability ${response.status}`);
+        return response.json();
+      })
+      .then(({ ids }) => {
+        if (!vc.alive) return;
+        const ready = new Set(ids);
+        vc.done = order.filter(qq => ready.has(qq.vid)).length;
+        vc.failed = order.length - vc.done;
+        setVd({ total: vc.total, done: vc.done, failed: vc.failed, unavailable: vc.unavailable });
+      })
+      .catch(() => {
+        if (vc.alive) setVd({ total: vc.total, done: 0, failed: order.length, unavailable: vc.unavailable });
+      });
     return () => {
       vc.alive = false;
       try {
@@ -462,14 +490,7 @@ export default function Quiz() {
     toast(t('cleared'));
     resetQuiz();
   };
-  const onVideoError = (qq, isBlob) => {
-    const vc = vcRef.current;
-    if (isBlob) {
-      URL.revokeObjectURL(vc.blob[qq.id]);
-      delete vc.blob[qq.id];
-      force();
-      return;
-    }
+  const onVideoError = (qq) => {
     stRef.current.badVid[qq.id] = 1;
     stRef.current.vid[stRef.current.i] = 0;
     force();
@@ -478,19 +499,19 @@ export default function Quiz() {
     if (!q) return null;
     const wrong = answered && rv && a !== q.c;
     if (vidReady(q) && st.vid[i]) {
-      const isBlob = !!vcRef.current.blob[q.id];
-      const src = vcRef.current.blob[q.id] || videoUrl(q);
+      const src = q.vid;
       return (
         <div className="qimg relative block w-full overflow-hidden rounded-2xl border border-line bg-black">
-          <PlayerJsVideo
-            id={q.id}
+          <div className="videojs-shell rounded-2xl">
+          <VideoJsVideo
             src={src}
             autoPlay
             muted={!!st.vidAuto[i]}
             poster={q.img}
-            onError={() => onVideoError(q, isBlob)}
-            className="block min-h-[180px] max-h-[42vh] w-full bg-black desk:max-h-[52vh]"
+            onError={() => onVideoError(q)}
+            className="block max-h-[42vh] w-full bg-black desk:max-h-[52vh]"
           />
+          </div>
           <button
             onClick={() => {
               stRef.current.vid[stRef.current.i] = 0;

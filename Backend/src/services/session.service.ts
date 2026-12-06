@@ -12,8 +12,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
-export const issueAccessToken = (user: Pick<User, "id" | "role" | "tokenVersion">): string =>
-  generateToken({ userId: user.id, role: user.role, tv: user.tokenVersion });
+export const issueAccessToken = (user: Pick<User, "id" | "role" | "tokenVersion">, familyId: string): string =>
+  generateToken({ userId: user.id, role: user.role, tv: user.tokenVersion, sid: familyId });
 
 const refreshExpiry = () => new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * DAY_MS);
 
@@ -43,8 +43,9 @@ export interface Session {
 
 /** Starts a new session (new refresh-token family) after a successful login. */
 export const startSession = async (user: User, client?: ClientInfo): Promise<Session> => {
-  const refreshToken = await createRefreshToken(prisma, user, crypto.randomUUID(), client);
-  return { accessToken: issueAccessToken(user), refreshToken };
+  const familyId = crypto.randomUUID();
+  const refreshToken = await createRefreshToken(prisma, user, familyId, client);
+  return { accessToken: issueAccessToken(user, familyId), refreshToken };
 };
 
 const invalidSession = () => new HttpError(401, "Session expired, please sign in again");
@@ -90,7 +91,7 @@ export const rotateSession = async (presented: string, client?: ClientInfo): Pro
     await revokeFamily(record.familyId);
     throw invalidSession();
   }
-  return { user, accessToken: issueAccessToken(user), refreshToken };
+  return { user, accessToken: issueAccessToken(user, record.familyId), refreshToken };
 };
 
 export const revokeFamily = async (familyId: string) => {
@@ -102,6 +103,14 @@ export const endSession = async (presented: string | undefined) => {
   if (!presented) return;
   const record = await prisma.refreshToken.findUnique({ where: { tokenHash: hashToken(presented) }, select: { familyId: true } });
   if (record) await revokeFamily(record.familyId);
+};
+
+export const hasActiveSession = async (userId: string, familyId: string, tokenVersion: number): Promise<boolean> => {
+  const activeToken = await prisma.refreshToken.findFirst({
+    where: { userId, familyId, tokenVersion, revokedAt: null, usedAt: null, expiresAt: { gt: new Date() } },
+    select: { id: true },
+  });
+  return activeToken !== null;
 };
 
 /**
@@ -194,7 +203,7 @@ export const revokeOtherDevices = async (userId: string, presented: string | und
     const others = await tx.refreshToken.updateMany({ where: { userId, familyId: { not: family }, revokedAt: null }, data: { revokedAt: new Date() } });
     return { ...updated, others: others.count };
   });
-  return { token: issueAccessToken(user) };
+  return { token: issueAccessToken(user, family) };
 };
 
 /** The user a live refresh cookie belongs to (no rotation); null for a missing, revoked or expired one. */

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { verifyToken } from "../utils/jwt";
 import { error } from "../utils/apiResponse";
 import { prisma } from "../config/database";
+import { hasActiveSession } from "../services/session.service";
 
 export interface AuthRequest extends Request {
   user?: { userId: string; role: string };
@@ -9,7 +10,7 @@ export interface AuthRequest extends Request {
 
 /**
  * Verifies the JWT and then checks the account in the database, so a deactivated user,
- * a demoted admin, or a token revoked by a password change loses access immediately.
+ * a demoted admin, or a revoked session loses access immediately.
  */
 export const authMiddleware = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   const header = req.headers.authorization;
@@ -28,11 +29,14 @@ export const authMiddleware = async (req: AuthRequest, res: Response, next: Next
   }
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: { id: true, role: true, isActive: true, tokenVersion: true },
-    });
-    if (!user || user.tokenVersion !== payload.tv) {
+    const [user, activeSession] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { id: true, role: true, isActive: true, tokenVersion: true },
+      }),
+      hasActiveSession(payload.userId, payload.sid, payload.tv),
+    ]);
+    if (!user || user.tokenVersion !== payload.tv || !activeSession) {
       error(res, "Invalid or expired token", 401);
       return;
     }
@@ -56,11 +60,14 @@ export const optionalAuthMiddleware = async (req: AuthRequest, _res: Response, n
   if (!header || !header.startsWith("Bearer ")) return next();
   try {
     const payload = verifyToken(header.slice("Bearer ".length).trim());
-    const user = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: { id: true, role: true, isActive: true, tokenVersion: true },
-    });
-    if (user && user.isActive && user.tokenVersion === payload.tv) req.user = { userId: user.id, role: user.role };
+    const [user, activeSession] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: { id: true, role: true, isActive: true, tokenVersion: true },
+      }),
+      hasActiveSession(payload.userId, payload.sid, payload.tv),
+    ]);
+    if (user && user.isActive && user.tokenVersion === payload.tv && activeSession) req.user = { userId: user.id, role: user.role };
   } catch {
     // treated as guest
   }

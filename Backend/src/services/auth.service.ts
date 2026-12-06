@@ -43,6 +43,7 @@ export const toPublicUser = (user: User) => ({
   emailVerified: user.email ? Boolean(user.emailVerifiedAt) : undefined,
   twoFactorEnabled: Boolean(user.totpEnabledAt),
   hasPassword: Boolean(user.passwordHash),
+  guest: !user.passwordHash && !user.googleId && user.role === "USER",
   // Sign-in methods linked to the account (Settings -> linked accounts).
   googleLinked: Boolean(user.googleId),
   googleEmail: user.googleId ? user.googleEmail ?? undefined : undefined,
@@ -86,6 +87,30 @@ export const register = async (input: RegisterInput, client?: ClientInfo) => {
 
   const emailVerification = await sendVerificationEmail(user);
   return { user, session: await startSession(user, client), emailVerification };
+};
+
+/** Anonymous visitors receive an ordinary USER account with no reusable password. */
+export const createGuest = async (client?: ClientInfo) => {
+  const user = await prisma.user.create({ data: { name: "Mehmon", role: "USER" } });
+  return { user, session: await startSession(user, client) };
+};
+
+/** Claim a guest account before buying a course, preserving its progress and identity. */
+export const upgradeGuest = async (userId: string, input: RegisterInput, client?: ClientInfo) => {
+  const passwordHash = await hashPassword(input.password);
+  const user = await prisma.$transaction(async (tx) => {
+    const current = await tx.user.findUnique({ where: { id: userId } });
+    if (!current || current.passwordHash || current.googleId || current.role !== "USER") {
+      throw forbidden("Only a guest account can be upgraded");
+    }
+    const updated = await tx.user.update({ where: { id: userId }, data: {
+      name: input.name, nickname: input.nickname, email: input.email, phone: input.phone,
+      passwordHash, tokenVersion: { increment: 1 },
+    } });
+    await revokeAllSessions(userId, tx);
+    return updated;
+  });
+  return { user, session: await startSession(user, client) };
 };
 
 export const login = async (input: LoginInput, client?: ClientInfo): Promise<LoginOutcome> =>

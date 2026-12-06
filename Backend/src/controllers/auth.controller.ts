@@ -40,6 +40,16 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   sendSession(res, user, session, 201, { emailVerification });
 };
 
+export const guest = async (req: Request, res: Response): Promise<void> => {
+  const { user, session } = await authService.createGuest(clientInfo(req));
+  sendSession(res, user, session, 201);
+};
+
+export const upgradeGuest = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { user, session } = await authService.upgradeGuest(requireUserId(req), registerSchema.parse(req.body), clientInfo(req));
+  sendSession(res, user, session);
+};
+
 export const login = async (req: Request, res: Response): Promise<void> => {
   sendLoginOutcome(res, await authService.login(loginSchema.parse(req.body), clientInfo(req)));
 };

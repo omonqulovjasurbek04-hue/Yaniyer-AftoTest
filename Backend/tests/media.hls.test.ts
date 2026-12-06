@@ -3,7 +3,8 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import request from "supertest";
-import { assertKey, hlsFile } from "../src/lib/media/keys";
+import { assertKey, hlsFile, hlsContentType } from "../src/lib/media/keys";
+import { deriveHlsKey } from "../src/lib/media/signing";
 
 describe("HLS storage keys and ladder", () => {
   const id = "0b6f6a52-6f4a-4b6c-9a51-0c6a1f6b7f10";
@@ -15,10 +16,23 @@ describe("HLS storage keys and ladder", () => {
     expect(hlsFile("../secret")).toBeNull();
   });
 
-  it("never upscales: a 1072px source gets 1080p and below, a 480p source stops at 480p", async () => {
+  it("derives a stable 16-byte AES key per asset and accepts the key path the player asks for", () => {
+    const a = deriveHlsKey("s".repeat(32), "asset-a");
+    expect(a).toHaveLength(16);
+    expect(deriveHlsKey("s".repeat(32), "asset-a").equals(a)).toBe(true);
+    expect(deriveHlsKey("s".repeat(32), "asset-b").equals(a)).toBe(false);
+    expect(deriveHlsKey("t".repeat(32), "asset-a").equals(a)).toBe(false);
+    expect(hlsFile("key.bin")).toBe("key.bin");
+    expect(hlsFile("360p/key.bin")).toBe("360p/key.bin");
+    expect(hlsFile("../key.bin")).toBeNull();
+    expect(hlsFile("360p/../key.bin")).toBeNull();
+    expect(hlsContentType("360p/key.bin")).toBe("application/octet-stream");
+  });
+
+  it("never upscales: a 1280px source gets the full ladder, a 480p source stops at 480p", async () => {
     // Imported here: lib/media/hls reads config/env, which must see the env set below for the integration tests.
     const { renditionsFor } = await import("../src/lib/media/hls");
-    expect(renditionsFor(1072).map((r) => r.height)).toEqual([1080, 720, 480, 360]);
+    expect(renditionsFor(1280).map((r) => r.height)).toEqual([1280, 720, 480, 360]);
     expect(renditionsFor(480).map((r) => r.height)).toEqual([480, 360]);
     expect(renditionsFor(240).map((r) => r.height)).toEqual([360]);
   });
@@ -115,11 +129,22 @@ describe.skipIf(!enabled)("adaptive (HLS) lesson video", () => {
     expect((await request(app).get("/api/media/hls/forged.token/master.m3u8")).status).toBe(401);
   });
 
+  it("hands out the derived AES-128 key with a valid token and refuses a forged one", async () => {
+    const base = (await request(app).post(`/api/media/video/${videoId}/access`).set(bearer("paid"))).body.data.url.replace("master.m3u8", "");
+    const key = await request(app).get(`${base}360p/key.bin`);
+    expect(key.status).toBe(200);
+    expect(key.headers["content-type"]).toBe("application/octet-stream");
+    expect(key.headers["cache-control"]).toBe("private, no-store");
+    expect(Buffer.from(key.body).length).toBe(16);
+    expect((await request(app).get("/api/media/hls/forged.token/360p/key.bin")).status).toBe(401);
+  });
+
   it("someone without the course gets nothing, and a buyer who loses access loses the playlists", async () => {
     expect((await request(app).post(`/api/media/video/${videoId}/access`).set(bearer("free"))).status).toBe(404);
 
     const base = (await request(app).post(`/api/media/video/${videoId}/access`).set(bearer("paid"))).body.data.url.replace("master.m3u8", "");
     await prisma.enrollment.deleteMany({ where: { courseId } });
     expect((await request(app).get(`${base}master.m3u8`)).status).toBe(404);
+    expect((await request(app).get(`${base}360p/key.bin`)).status).toBe(404);
   });
 });

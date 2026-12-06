@@ -1,10 +1,10 @@
 import crypto from "crypto";
-import { readFile } from "fs/promises";
+import { readFile, writeFile } from "fs/promises";
 import path from "path";
 import { Readable } from "stream";
 import { prisma } from "../config/database";
 import { env } from "../config/env";
-import { signMediaToken, verifyMediaToken, MediaKind } from "../lib/media/signing";
+import { signMediaToken, verifyMediaToken, MediaKind, deriveHlsKey } from "../lib/media/signing";
 import { detectType } from "../lib/media/sniff";
 import { inspectImageBytes } from "../lib/media/imageSafety";
 import { toWebp } from "../lib/media/imageConvert";
@@ -423,6 +423,27 @@ export const openHls = async (token: string, name: string): Promise<MediaPlan> =
 
   const video = await prisma.videoAsset.findFirst({ where: { id: claims.assetId, isArchived: false, format: "HLS" }, select: { storageKey: true } });
   if (!video) throw notFound("Media not found");
+
+  // The AES-128 key is derived, never stored. Like playlists it re-checks the account and access,
+  // so a cached playlist cannot be decrypted after an enrollment is revoked.
+  if (file === "key.bin" || /^\d{3,4}p\/key\.bin$/.test(file)) {
+    const user = await prisma.user.findUnique({ where: { id: claims.userId }, select: { id: true, role: true, isActive: true } });
+    const asset = user?.isActive ? await loadAsset("VIDEO", claims.assetId) : null;
+    if (!user || !asset || !(await asset.authorized({ userId: user.id, role: user.role }))) throw notFound("Media not found");
+    const key = deriveHlsKey(secret(), asset.storageKey);
+    return {
+      status: 200,
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "Content-Length": String(key.length),
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+      },
+      stream: Readable.from(key),
+    };
+  }
+
   if (file.endsWith(".m3u8")) {
     const user = await prisma.user.findUnique({ where: { id: claims.userId }, select: { id: true, role: true, isActive: true } });
     const asset = user?.isActive ? await loadAsset("VIDEO", claims.assetId) : null;
@@ -479,15 +500,23 @@ export const importHlsVideo = async (actorId: string, inputPath: string, meta: {
   if (detected?.kind !== "video") throw new HttpError(415, "Only MP4 or WebM video is accepted");
 
   const work = await storage.makeTempDir();
+  const folder = crypto.randomUUID();
   let info;
   try {
-    info = await transcodeToHls(inputPath, work);
+    // AES-128: the key is derived from the folder, so the playlist can reference it without the key
+    // ever being stored in the bucket. The key-info file is read by ffmpeg and stays in the scratch dir.
+    const keyFile = path.join(work, ".hls-key");
+    const keyInfo = path.join(work, ".hls-keyinfo");
+    await writeFile(keyFile, deriveHlsKey(secret(), folder), { mode: 0o600 });
+    await writeFile(keyInfo, `key.bin\n${keyFile}\n`, { mode: 0o600 });
+    info = await transcodeToHls(inputPath, work, keyInfo);
   } catch (err) {
     await storage.discard(work).catch(() => undefined);
     throw err;
   }
-  const files = (await listFiles(work)).map((rel) => ({ rel, contentType: hlsContentType(rel) }));
-  const { folder, bytes } = await storage.commitFolder(work, files);
+  // Only real HLS files are committed; the key/key-info helpers above are left in the scratch folder.
+  const files = (await listFiles(work)).filter((rel) => hlsFile(rel) !== null).map((rel) => ({ rel, contentType: hlsContentType(rel) }));
+  const { bytes } = await storage.commitFolder(work, files, folder);
 
   const asset = await prisma.videoAsset.create({
     data: {

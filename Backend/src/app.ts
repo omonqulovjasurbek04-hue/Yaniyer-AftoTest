@@ -30,6 +30,7 @@ import videoProgressRoutes from "./routes/videoProgress.routes";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { error } from "./utils/apiResponse";
 import { authMiddleware } from "./middleware/auth.middleware";
+import { questionHlsRoutes } from "./routes/questionHls.routes";
 import { redactUrl } from "./utils/redact";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { i18nMiddleware } from "./lib/i18n";
@@ -244,6 +245,7 @@ app.use(
     maxAge: 0,
   })
 );
+app.use("/api/content/hls", questionHlsRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api", userRoutes);
 app.use("/api", courseRoutes);

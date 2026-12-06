@@ -4,8 +4,10 @@ const KEY_RE = /^(?:(?:tests(?:\/[a-z0-9_-]{1,64})?|lessons|books|subjects|profi
 /**
  * Files of an adaptive (HLS) video, all under its "<uuid>/" folder:
  * master.m3u8, poster.jpg, <height>p/index.m3u8 and <height>p/seg_<n>.ts.
+ * `key.bin` is never stored: it is derived and served by the API, but the player asks for it
+ * relative to a quality's playlist, so it must pass the same path guard.
  */
-const HLS_FILE_RE = /^(master\.m3u8|poster\.jpg|\d{3,4}p\/index\.m3u8|\d{3,4}p\/seg_\d{1,5}\.ts)$/;
+const HLS_FILE_RE = /^(master\.m3u8|poster\.jpg|key\.bin|\d{3,4}p\/(?:index\.m3u8|seg_\d{1,5}\.ts|key\.bin))$/;
 const HLS_KEY_RE = /^[a-f0-9-]{36}\/(?:master\.m3u8|poster\.jpg|\d{3,4}p\/index\.m3u8|\d{3,4}p\/seg_\d{1,5}\.ts)$/;
 export const HLS_FOLDER_RE = /^[a-f0-9-]{36}$/;
 
@@ -25,4 +27,10 @@ export const assertKey = (key: string): string => {
 export const hlsFile = (name: string): string | null => (HLS_FILE_RE.test(name) ? name : null);
 
 export const hlsContentType = (name: string) =>
-  name.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : name.endsWith(".ts") ? "video/mp2t" : "image/jpeg";
+  name.endsWith(".m3u8")
+    ? "application/vnd.apple.mpegurl"
+    : name.endsWith(".ts")
+      ? "video/mp2t"
+      : name.endsWith(".bin")
+        ? "application/octet-stream"
+        : "image/jpeg";
