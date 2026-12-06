@@ -31,7 +31,7 @@ services:
         sync: false
       # The site's public address: same origin for the browser (the static site rewrites /api/*).
       - key: CLIENT_URL
-        value: https://eavto-test-uz-y3zp.onrender.com
+        value: https://yaniyer-afto-test.vercel.app,https://eavto-test-uz-y3zp.onrender.com
       - key: PUBLIC_API_ORIGIN
         value: https://eavto-test-uz-api-7p8o.onrender.com
       - key: REFRESH_COOKIE_SAMESITE
