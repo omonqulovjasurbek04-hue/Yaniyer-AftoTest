@@ -259,7 +259,7 @@ export default function Quiz() {
     if (!ok && navigator.vibrate) {
       try {
         navigator.vibrate(60);
-      } catch (e) {}
+      } catch (e) { }
     }
     const sc = score();
     force();
@@ -339,7 +339,7 @@ export default function Quiz() {
       vc.alive = false;
       try {
         vc.ctl && vc.ctl.abort();
-      } catch (e) {}
+      } catch (e) { }
       for (const k in vc.blob) URL.revokeObjectURL(vc.blob[k]);
       vc.blob = {};
     };
@@ -385,7 +385,7 @@ export default function Quiz() {
       vc.alive = false;
       try {
         vc.ctl && vc.ctl.abort();
-      } catch (e) {}
+      } catch (e) { }
       for (const k in vc.blob) URL.revokeObjectURL(vc.blob[k]);
       vc.blob = {};
     };
@@ -455,8 +455,12 @@ export default function Quiz() {
             muted={!!st.vidAuto[i]}
             playsInline
             controls
+            controlsList="nodownload noplaybackrate"
+            disablePictureInPicture
+            disableRemotePlayback
             preload="auto"
             poster={q.img || undefined}
+            onContextMenu={(event) => event.preventDefault()}
             onError={() => onVideoError(q, isBlob)}
             className="block max-h-[42vh] w-full bg-black object-contain desk:max-h-[52vh]"
           />

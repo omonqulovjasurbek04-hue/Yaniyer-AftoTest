@@ -1,5 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import './theme-init.js';
 import { loadSettings } from './lib/runtimeSettings.js';
 import { L } from './lib/license.js';
 import { APP } from './lib/config.js';
@@ -36,7 +37,9 @@ async function syncPublishedQuestionBank() {
     });
     if (!bankResponse.ok) throw new Error(`Question-bank request failed (${bankResponse.status})`);
     const bank = await bankResponse.json();
-    if (Number(bank?.ver) !== remoteVersion || !Array.isArray(bank?.topics) || !Array.isArray(bank?.q) || !bank.q.length) {
+    // Version and bank are read in separate requests. The admin may publish between them,
+    // so do not reject a structurally valid bank merely because the two snapshots differ.
+    if (!Number.isSafeInteger(Number(bank?.ver)) || !Array.isArray(bank?.topics) || !Array.isArray(bank?.q) || !bank.q.length) {
       throw new Error('Published question bank has an invalid shape or version');
     }
     S.raw.set('qdata', JSON.stringify(bank));
