@@ -1,4 +1,5 @@
 import { APP } from './config.js';
+import { fetchForApi } from './authFetch.js';
 
 let token;
 let accountId;
@@ -25,10 +26,7 @@ export async function request(path, method = 'GET', body, retry = true) {
 export function acceptToken(value, id) { token = value; accountId = id; }
 export function clearToken() { token = undefined; accountId = undefined; renewing = null; }
 export function fetchWithAuth(url, init = {}) {
-  const headers = new Headers(init.headers || {});
-  headers.set('X-Requested-With', 'XMLHttpRequest');
-  if (token) headers.set('Authorization', 'Bearer ' + token);
-  return fetch(url, { ...init, headers, credentials: 'include' });
+  return fetchForApi(url, APP.api, token, init);
 }
 export function renew() {
   if (!renewing) renewing = request('/auth/refresh', 'POST').then(session => {
