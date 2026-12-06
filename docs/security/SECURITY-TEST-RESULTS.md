@@ -26,6 +26,10 @@ These are local tests with mocked `Utilities` and Sheets APIs. They do not prove
 
 `node --test tests/authFetch.test.js tests/videoQuality.test.js tests/videoDownload.test.js` from `Frontend/`: 9 passed. Mocked fetch verifies API requests keep bearer/cookies and external or lookalike URLs omit both. `npm run build` passed. No real request was made to the external media host.
 
+## Token-free question video playback
+
+`npm run typecheck` and `npx vitest run tests/publicVideos.test.ts` from `Backend/`: typecheck passed; 8 tests passed. The tests cover a token-free playback URL, cookie path and asset scope, missing/expired/tampered cookie denial, cross-site denial, HLS playlist/segment/key delivery, and MP4 Range. These are local tests; Render has not deployed this change.
+
 ## Safety limits observed
 
 - No production endpoints were contacted.

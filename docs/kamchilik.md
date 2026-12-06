@@ -5,7 +5,7 @@ Kod ko‘rigi: 2026-12-06. Bu hujjat ochiq ishlarni saqlaydi; butun loyiha xavfs
 ## P1 — video player va yuklanish
 
 - [ ] 1_15.mp4 dekodlanishini tekshirish va yaroqli bo‘lsa unavailableVideos cheklovini olib tashlash. Jami 20 video saqlanadi.
-- [ ] Video.js bilan real desktop/mobil playback, token yangilanishi va xatodan qayta urinishni brauzerda tekshirish; sessionStorage taqiqlanganda watermark identifikatori sahifani yiqitmasin.
+- [ ] Video.js bilan real desktop/mobil playback, token yangilanishi va xatodan qayta urinishni brauzerda tekshirish. Masked watermark (ID + playback marker) qo‘shildi va storage’ga bog‘liq emas; real brauzer sinovi qoldi.
 - [ ] AGENTS.md bilan DevTools bloklash ziddiyatini bartaraf etish. Oyna o‘lchami noto‘g‘ri aniqlashi mumkin; klaviatura/accessibility va video ishlashi uchun regressiya testi kerak.
 - [ ] HLS video ijrosini ishlab turgan serverda tekshirish; `Data/hls` 1.22 GB lokal va Git’da kuzatilmagan. Paketlarni server media storagega joylash va backend root yo‘lini moslash kerak.
 
@@ -21,7 +21,8 @@ Kod ko‘rigi: 2026-12-06. Bu hujjat ochiq ishlarni saqlaydi; butun loyiha xavfs
 
 ## P1 — chiqarish va sinov
 
-- [ ] Repo private qilingach Render GitHub integratsiyasi yangi commitni olishini qayta deploy bilan tekshirish. Joriy frontend va API 200 qaytardi, ammo boshqaruv sahifasi javob bermagani uchun yangi deploy sinovi yakunlanmadi.
+- [ ] Repo private qilingach Render yangi commitni olishda "unable to access your GitHub repository" xatosini berdi. Render hisobidagi Git deployment credential `omonovjasur02-ops`, repo egasi `omonqulovjasurbek04-hue`; shu repo uchun Render credentialini ulash yoki ruxsatni sozlash, keyin frontend/backend deploy va live playbackni tekshirish qoldi.
+- [ ] Token URLdan olib tashlangan cookie-scoped savol video yo‘lini Renderda chiqarib, desktop/mobil playerda HLS, MP4 Range, 20 ta video hisoblagichi va muddati tugagan cookie bilan sinash. Lokal backend testlari o‘tgan; live holat hali eski tokenli URLdan foydalanadi.
 - [ ] Render repository/branch, live URL va commitni qayta tasdiqlash. Avvalgi chatda turli Render manzillari aralashtirilgan. /playerjs.js 200, haqiqiy JS MIME va playbackni tekshirish; oldingi 404 natijasini bugungi fakt deb qabul qilmaslik.
 - [ ] PostgreSQL integratsion testlarni ajratilgan bazada ishga tushirish: oldingi media sinovlarida 10 test skip bo‘lgan.
 - [ ] Dependency advisorylarni qayta tekshirish va ta’sirini baholash. Oldingi audit React Router, Zod, glob/minimatch haqida ogohlantirgan; joriy exploit mavjudligi tasdiqlanmagan.

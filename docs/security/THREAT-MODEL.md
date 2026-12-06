@@ -24,6 +24,7 @@
 - A person with read access to the Sheet retrieves unmigrated plaintext passwords.
 - An unentitled or cross-account user requests private media.
 - A deployment or storage misconfiguration exposes secrets or private media.
+- A signed playback URL is copied from DevTools or logs; a copied playback cookie can also be replayed until it expires.
 
 ## Current controls and gaps
 
@@ -31,6 +32,7 @@
 - Apps Script hashes new registration, reset, and bulk-add passwords in the current worktree; legacy data migration is not complete until explicitly run.
 - Frontend auth-fetch origin/path restriction is implemented in source with local regression tests; real external media behavior is not verified.
 - Public question media and private course media must remain separately classified.
+- Question video grants now return token-free API paths with an asset-scoped, short-lived HttpOnly cookie. The backend checks that cookie for MP4, HLS playlists, segments, and keys. A stolen cookie or already delivered media bytes remain a residual risk; production rollout is blocked by Render's private-repository credential.
 
 ## Out of scope
 
