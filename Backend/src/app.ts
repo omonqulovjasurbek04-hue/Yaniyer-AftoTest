@@ -29,6 +29,7 @@ import { publicCategoryRoutes, adminCategoryRoutes } from "./routes/category.rou
 import videoProgressRoutes from "./routes/videoProgress.routes";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { error } from "./utils/apiResponse";
+import { authMiddleware } from "./middleware/auth.middleware";
 import { redactUrl } from "./utils/redact";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { i18nMiddleware } from "./lib/i18n";
@@ -221,6 +222,7 @@ app.use(
 );
 app.use(
   "/api/content/videos",
+  asyncHandler(authMiddleware),
   (req, res, next) => {
     if (!/^\/\d+_\d+\.mp4$/.test(req.path)) {
       res.sendStatus(404);
@@ -229,6 +231,7 @@ app.use(
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.removeHeader("Access-Control-Allow-Credentials");
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader("Cache-Control", "private, no-store");
     if (req.method === "OPTIONS") {
       res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
       res.sendStatus(204);
@@ -238,7 +241,7 @@ app.use(
   },
   express.static(path.join(contentRoot, "videos"), {
     index: false,
-    maxAge: "1d",
+    maxAge: 0,
   })
 );
 app.use("/api/auth", authRoutes);

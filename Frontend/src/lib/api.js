@@ -12,7 +12,7 @@ export async function request(path, method = 'GET', body, retry = true) {
     method, headers, credentials: 'include', body: binary ? body : JSON.stringify(body),
     signal: AbortSignal.timeout(20000)
   });
-  if (response.status === 401 && retry && !path.startsWith('/auth/')) {
+  if (response.status === 401 && retry && (!path.startsWith('/auth/') || path === '/auth/me')) {
     const previous = accountId;
     const session = await renew();
     if (previous !== session.user.id) throw new Error("Session changed");
@@ -24,6 +24,12 @@ export async function request(path, method = 'GET', body, retry = true) {
 }
 export function acceptToken(value, id) { token = value; accountId = id; }
 export function clearToken() { token = undefined; accountId = undefined; renewing = null; }
+export function fetchWithAuth(url, init = {}) {
+  const headers = new Headers(init.headers || {});
+  headers.set('X-Requested-With', 'XMLHttpRequest');
+  if (token) headers.set('Authorization', 'Bearer ' + token);
+  return fetch(url, { ...init, headers, credentials: 'include' });
+}
 export function renew() {
   if (!renewing) renewing = request('/auth/refresh', 'POST').then(session => {
     if (accountId && accountId !== session.user.id) throw Object.assign(new Error("Session changed"), { status: 401 });

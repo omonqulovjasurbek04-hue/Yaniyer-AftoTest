@@ -8,6 +8,7 @@ import { S } from '../lib/store.js';
 import { L } from '../lib/license.js';
 import { byId, tickets, topics, all, questions, progress, videoUrl, imgSrc, FREE_VID } from '../lib/questions.js';
 import { fmt, shuffle, cx } from '../lib/utils.js';
+import { fetchWithAuth } from '../lib/api.js';
 
 const BTN =
   'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-line bg-card px-5 font-fh text-[15px] font-bold leading-5 transition-colors hover:bg-high disabled:opacity-50';
@@ -367,7 +368,7 @@ export default function Quiz() {
       while (vc.alive && p < order.length) {
         const qq = order[p++];
         try {
-          const r = await fetch(videoUrl(qq), vc.ctl ? { signal: vc.ctl.signal } : {});
+          const r = await fetchWithAuth(videoUrl(qq), vc.ctl ? { signal: vc.ctl.signal } : {});
           if (!r.ok) throw new Error(r.status);
           const b = await r.blob();
           if (!vc.alive) return;
