@@ -1,18 +1,18 @@
 export const VIDEO_QUALITY_KEY = 'avtotest-video-quality';
 export const VIDEO_QUALITIES = [360, 480, 720, 1280];
 
-export function preferredVideoQuality(storage = globalThis.localStorage) {
+export function preferredVideoQuality(storage) {
   try {
-    const value = storage.getItem(VIDEO_QUALITY_KEY);
+    const value = (storage ?? globalThis.localStorage).getItem(VIDEO_QUALITY_KEY);
     return VIDEO_QUALITIES.some(height => String(height) === value) ? value : 'auto';
   } catch {
     return 'auto';
   }
 }
 
-export function saveVideoQuality(value, storage = globalThis.localStorage) {
+export function saveVideoQuality(value, storage) {
   if (value !== 'auto' && !VIDEO_QUALITIES.some(height => String(height) === value)) return;
-  try { storage.setItem(VIDEO_QUALITY_KEY, value); } catch { /* Playback still works without storage. */ }
+  try { (storage ?? globalThis.localStorage).setItem(VIDEO_QUALITY_KEY, value); } catch { /* Playback still works without storage. */ }
 }
 
 export function effectiveVideoQuality(preference, available) {

@@ -21,3 +21,9 @@ test('HLS uses the selected rendition and MP4 keeps its original source', () => 
   assert.equal(videoSource(mp4, '720').src, mp4.src);
   assert.equal(videoSource(mp4, '720').quality, 'original');
 });
+
+test('blocked browser storage does not prevent playback', () => {
+  const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  assert.equal(preferredVideoQuality(blocked), 'auto');
+  assert.doesNotThrow(() => saveVideoQuality('360', blocked));
+});
