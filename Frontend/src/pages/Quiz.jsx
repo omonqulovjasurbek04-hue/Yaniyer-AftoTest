@@ -18,15 +18,6 @@ const BTN =
 const BTNP = BTN + ' border-pri bg-pri text-onpri hover:bg-onpric';
 const getLogo = () => imgSrc('logo.webp');
 
-const PLAYBACK_MARK = (() => {
-  const key = 'eavto-playback-mark';
-  const saved = window.sessionStorage?.getItem(key);
-  if (saved) return saved;
-  const value = (globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)).slice(0, 8).toUpperCase();
-  window.sessionStorage?.setItem(key, value);
-  return value;
-})();
-
 function VideoJsVideo({ src, poster, autoPlay, muted, onError, className }) {
   const hostRef = useRef(null);
   const onErrorRef = useRef(onError);
@@ -73,7 +64,6 @@ function VideoJsVideo({ src, poster, autoPlay, muted, onError, className }) {
   return (
     <div className={`relative h-full w-full ${className || ''}`}>
       <div ref={hostRef} className="h-full w-full" />
-      <span className="pointer-events-none absolute bottom-2 right-2 z-10 rounded bg-black/45 px-1.5 py-0.5 text-[10px] font-medium text-white/60">{PLAYBACK_MARK}</span>
     </div>
   );
 }
