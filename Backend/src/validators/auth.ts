@@ -1,0 +1,100 @@
+import { z } from "zod";
+import { httpUrl } from "./common";
+import { normalizeUzPhone } from "../lib/phone";
+
+/** Uzbek mobile number in any common spelling, stored as "+998XXXXXXXXX". */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .max(30)
+  .transform((v, ctx) => {
+    const phone = normalizeUzPhone(v);
+    if (!phone) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Invalid phone number" });
+      return z.NEVER;
+    }
+    return phone;
+  });
+
+export const passwordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(100)
+  .regex(/[A-Za-z]/, "Password must contain a letter")
+  .regex(/\d/, "Password must contain a digit");
+
+// The site signs people up with a phone number; e-mail is optional (older clients still send only e-mail).
+export const nicknameSchema = z.string().trim().toLowerCase()
+  .transform(value => value.replace(/[’‘ʻʼ]/g, "'"))
+  .pipe(z.string().regex(/^[a-zа-яёўқғҳ][a-zа-яёўқғҳ0-9_'-]{2,31}$/u, "Taxallus 3–32 belgidan iborat bo‘lib, harf bilan boshlanishi kerak"));
+
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
+    email: z.string().trim().toLowerCase().email("Invalid email").optional(),
+    password: passwordSchema,
+    nickname: nicknameSchema.optional(),
+    phone: phoneSchema.optional(),
+  })
+  .refine((v) => v.nickname || v.phone || v.email, { message: "Taxallusni kiriting", path: ["nickname"] });
+
+// Log in with the phone number (or e-mail, for staff and older accounts).
+export const loginSchema = z
+  .object({
+    nickname: nicknameSchema.optional(),
+    phone: phoneSchema.optional(),
+    email: z.string().trim().toLowerCase().email("Invalid email").optional(),
+    password: z.string().min(1, "Password is required").max(100),
+  })
+  .refine((v) => v.nickname || v.phone || v.email, { message: "Taxallusni kiriting", path: ["nickname"] });
+
+export const updateProfileSchema = z.object({
+  nickname: nicknameSchema.optional(),
+  name: z.string().trim().min(2).max(100).optional(),
+  email: z.string().trim().toLowerCase().email().optional(),
+  // "" clears the number.
+  phone: z.union([z.literal("").transform(() => null), phoneSchema]).optional().nullable(),
+  avatarUrl: httpUrl.optional().nullable(),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(100),
+  newPassword: passwordSchema,
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: passwordSchema,
+});
+
+export const verifyEmailSchema = z.object({
+  token: z.string().min(20).max(200),
+});
+
+// A 6-digit TOTP code or a recovery code (xxxxx-xxxxx).
+const secondFactorCode = z.string().trim().min(6).max(20);
+
+export const twoFactorLoginSchema = z.object({
+  challengeToken: z.string().min(20).max(2000),
+  code: secondFactorCode,
+});
+
+export const twoFactorCodeSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, "Code must be 6 digits"),
+});
+
+export const twoFactorDisableSchema = z.object({
+  password: z.string().max(100).optional(),
+  code: secondFactorCode,
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

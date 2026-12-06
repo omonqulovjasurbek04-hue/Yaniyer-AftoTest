@@ -1,0 +1,136 @@
+# Render Blueprint: the whole site on Render's free plan, database on Neon (free, does not expire).
+# Render → New → Blueprint → this repository, Blueprint Path: deploy/render.yaml. Every push to main deploys again, but only after the
+# GitHub CI checks pass (autoDeployTrigger: checksPass). Step-by-step: docs/DEPLOY_FREE.md
+#
+#   https://eavto-test-uz-ocux.onrender.com   static site (React build, free, never sleeps)
+#     /api/*  → rewritten to the API below, so the browser sees one site (first-party cookies, no CORS)
+#   https://eavto-test-uz-api-rgw9.onrender.com API (free web service: sleeps after 15 min idle, ~1 min to wake)
+#
+# If Render says a name is taken, change both names here (and the URLs below) to the same new prefix.
+
+services:
+  - type: web
+    name: eavto-test-uz-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    # Dev dependencies are needed for the build (TypeScript, Prisma CLI, tsx). Migrations and the
+    # catalogue/first-admin bootstrap run here, once per deploy, not on every wake-up.
+    buildCommand: cd Backend && npm ci --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy && npx tsx prisma/bootstrap.ts
+    startCommand: cd Backend && node dist/server.js
+    healthCheckPath: /api/health/live
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Neon connection string (postgresql://...?sslmode=require). Entered by you when the Blueprint is created.
+      - key: DATABASE_URL
+        sync: false
+      # The site's public address: same origin for the browser (the static site rewrites /api/*).
+      - key: CLIENT_URL
+        value: https://eavto-test-uz-ocux.onrender.com
+      - key: PUBLIC_API_ORIGIN
+        value: https://eavto-test-uz-api-rgw9.onrender.com
+      - key: REFRESH_COOKIE_SAMESITE
+        value: strict
+      # Static-site rewrite + Render's load balancer stand in front of the API.
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+      # Secrets Render generates itself (nobody has to type or see them).
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TOTP_ENCRYPTION_KEY
+        generateValue: true
+      - key: MEDIA_SIGNING_SECRET
+        generateValue: true
+      # "Continue with Google" (optional): OAuth Web client from Google Cloud Console, redirect URI
+      # https://eavto-test-uz-ocux.onrender.com/api/auth/google/callback. Empty = the button is hidden.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      # First administrator, created on the first deploy (phone +998..., password 10+ characters).
+      - key: BOOTSTRAP_ADMIN_PHONE
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: ENFORCE_ENROLLMENT
+        value: "true"
+      # Payments stay off until a real provider (Payme/Click) is connected.
+      - key: PAYMENT_PROVIDER
+        value: ""
+      # Lesson videos and files live in Neon's private S3-compatible Object Storage (5 GB on Free), never on Render's disk
+      # (the free plan has none that survives a deploy). The browser downloads video segments straight from
+      # Neon through short-lived signed links, so video traffic does not count against Render.
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_BUCKET
+        value: eavto-media
+      # Neon project + branch scoped endpoint, eu-central-1
+      - key: S3_ENDPOINT
+        value: https://br-mute-field-b99ij4pe.storage.c-7.eu-central-1.aws.neon.tech
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_REGION
+        value: eu-central-1
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
+      # Neon Object Storage is configured; private video and file uploads use the admin panel.
+      - key: MEDIA_UPLOAD_ENABLED
+        value: "true"
+
+  - type: web
+    name: eavto-test-uz
+    runtime: static
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: cd Frontend && npm ci && npm run build
+    staticPublishPath: Frontend/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # The site's own /api (rewritten to the API below): the browser treats it as the same site, so the
+      # SameSite session cookie is sent (onrender.com subdomains are different sites to a browser).
+      - key: VITE_API_URL
+        value: https://eavto-test-uz-ocux.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://eavto-test-uz-api-rgw9.onrender.com/api/*
+      - type: rewrite
+        source: /sitemap.xml
+        destination: https://eavto-test-uz-api-rgw9.onrender.com/sitemap.xml
+      - type: rewrite
+        source: /robots.txt
+        destination: https://eavto-test-uz-api-rgw9.onrender.com/robots.txt
+      # Client-side routing (React Router): every other path is the app.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' https: blob:; worker-src 'self' blob:; connect-src 'self' https://eavto-test-uz-api-rgw9.onrender.com https://br-mute-field-b99ij4pe.storage.c-7.eu-central-1.aws.neon.tech; frame-src https://www.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache

@@ -1,0 +1,14 @@
+node_modules/
+android/app/build/
+android/.gradle/
+tools/images.json
+keystore/
+dist/
+android/local.properties
+*.keystore
+*.jks
+videos/
+tools/ffmpeg/
+backup-*/
+*.apk
+keystore.properties
