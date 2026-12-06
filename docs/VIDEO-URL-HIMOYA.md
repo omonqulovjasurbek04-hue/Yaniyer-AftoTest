@@ -3,7 +3,7 @@
 ## Tekshirilgan holat
 
 - Frontend Video.js orqali savol videosini o‘ynatadi. Render hozir 20 ta MP4 manbadan foydalanadi; HLS paketlari lokal `Data/hls` ichida, production’da yo‘q.
-- `/api/content/hls/:id/access` login yoki mehmon sessiyasini tekshirib, bitta video uchun 15 daqiqalik imzolangan manzil beradi. MP4 va HLS manifest/segment so‘rovlari shu grant bilan bog‘langan.
+- `/api/content/hls/:id/access` login yoki mehmon sessiyasini tekshirib, bitta video uchun odatda 5 daqiqalik (server sozlamasida ko‘pi bilan 15 daqiqalik) imzolangan manzil beradi. MP4 va HLS manifest/segment so‘rovlari shu grant bilan bog‘langan.
 - 2026-12-06 tekshiruvda GitHub raw’dagi `Data/videos/1_1.mp4` anonim `HEAD` so‘roviga `200 OK` qaytardi. Repo ommaviy turganida backend himoyasini shu manba orqali chetlab o‘tish mumkin. Bu eng katta qolgan xavf.
 
 ## Joriy yechim
