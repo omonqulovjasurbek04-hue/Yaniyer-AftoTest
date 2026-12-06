@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './theme-init.js';
+import './browser-deterrents.js';
 import { loadSettings } from './lib/runtimeSettings.js';
 import { L } from './lib/license.js';
 import { APP } from './lib/config.js';

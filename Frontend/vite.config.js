@@ -18,6 +18,9 @@ export default defineConfig({
     fs: { allow: [fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(new URL('../Data/web/', import.meta.url))] },
     proxy: { '/api': `http://127.0.0.1:${backendPort}` },
   },
-  build: { rollupOptions: { output: { manualChunks: { questions: ['../Data/web/questions.json'] } } } },
+  build: {
+    sourcemap: false,
+    rollupOptions: { output: { manualChunks: { questions: ['../Data/web/questions.json'] } } },
+  },
   base: '/',
 });
