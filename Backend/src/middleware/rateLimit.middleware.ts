@@ -18,8 +18,9 @@ const limiter = (name: string, windowMs: number, max: number, message: string) =
     standardHeaders: true,
     legacyHeaders: false,
     store: storeFor(name),
-    // A Redis outage must not lock every user out of the site; the request goes through and the error is logged.
-    passOnStoreError: true,
+    // Fail closed if the shared counter is unavailable. Passing requests through would let an
+    // attacker bypass auth/password-reset limits during a Redis outage.
+    passOnStoreError: false,
     // Integration tests fire far more requests than a real client would.
     skip: () => process.env.NODE_ENV === "test",
     message: { success: false, message, errors: [] },

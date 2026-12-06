@@ -55,13 +55,13 @@ describe("shared rate-limit store", () => {
     expect([...keys.keys()].every((k) => k.startsWith("rl:test:"))).toBe(true);
   });
 
-  it("lets requests through when the store fails (passOnStoreError)", async () => {
+  it("blocks requests when the shared store fails", async () => {
     const broken: RateCounter = { hit: async () => Promise.reject(new Error("redis down")), decrement: async () => undefined, reset: async () => undefined };
     const app = express();
-    app.use(rateLimit({ windowMs: 60_000, max: 1, store: new RedisRateStore(broken, "rl:x:"), passOnStoreError: true }));
+    app.use(rateLimit({ windowMs: 60_000, max: 1, store: new RedisRateStore(broken, "rl:x:"), passOnStoreError: false }));
     app.get("/", (_req, res) => res.send("ok"));
-    expect((await request(app).get("/")).status).toBe(200);
-    expect((await request(app).get("/")).status).toBe(200);
+    expect((await request(app).get("/")).status).toBe(500);
+    expect((await request(app).get("/")).status).toBe(500);
   });
 });
 
