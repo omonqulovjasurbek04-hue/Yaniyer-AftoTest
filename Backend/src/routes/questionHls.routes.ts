@@ -15,7 +15,7 @@ const hlsRoot = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirnam
 const videoRoot = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "videos");
 const secret = questionHlsSecret;
 const existing = async (file: string) => (await fs.stat(file).catch(() => null))?.isFile() === true;
-const qualityHeights = [360, 480, 720, 1280];
+const qualityHeights = [360, 480, 720, 1080];
 const COOKIE = "eavto_qv";
 const SESSION_COOKIE = "eavto_qv2";
 const cookiePath = "/api/content/hls";

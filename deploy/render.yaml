@@ -46,6 +46,9 @@ services:
         generateValue: true
       - key: MEDIA_SIGNING_SECRET
         generateValue: true
+      # Stable secret for question-video HLS key derivation and playback grants.
+      - key: QUESTION_HLS_SECRET
+        generateValue: true
       # "Continue with Google" (optional): OAuth Web client from Google Cloud Console, redirect URI
       # https://eavto-test-uz-ocux.onrender.com/api/auth/google/callback. Empty = the button is hidden.
       - key: GOOGLE_CLIENT_ID
@@ -97,7 +100,7 @@ services:
       # The site's own /api (rewritten to the API below): the browser treats it as the same site, so the
       # SameSite session cookie is sent (onrender.com subdomains are different sites to a browser).
       - key: VITE_API_URL
-        value: https://eavto-test-uz-y3zp.onrender.com/api
+        value: /api
     routes:
       - type: rewrite
         source: /api/*

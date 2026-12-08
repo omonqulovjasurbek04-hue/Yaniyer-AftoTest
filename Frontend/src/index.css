@@ -121,54 +121,30 @@ html[data-theme='light'] {
 .ga-media {
   grid-area: media;
 }
-.videojs-shell {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  min-height: 180px;
-  width: 100%;
-  overflow: hidden;
-  background: #000;
-}
-.videojs-shell .video-js {
-  height: 100%;
-  width: 100%;
-}
-.videojs-shell video {
-  display: block;
-  height: 100% !important;
-  width: 100% !important;
-  object-fit: contain;
-}
-.videojs-shell .video-js {
-  background: #000;
-  color: var(--on);
-  font-family: inherit;
-}
-.videojs-shell .vjs-control-bar {
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.88));
-}
-.videojs-shell .vjs-play-progress,
-.videojs-shell .vjs-volume-level,
-.videojs-shell .vjs-big-play-button {
-  background-color: var(--pri);
-}
-.videojs-shell .vjs-big-play-button {
-  border: 0;
-  border-radius: 999px;
-  color: var(--on-pri);
-}
 .ga-opts {
   grid-area: opts;
 }
 .ga-ex {
   grid-area: ex;
 }
+.qgrid.qgrid-video-open {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'q' 'media' 'opts' 'ex';
+}
+.qgrid-video-open .ga-media {
+  width: min(100%, 700px);
+  justify-self: center;
+}
 @media (min-width: 900px) {
   .qgrid {
     gap: 16px 24px;
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    grid-template-areas: 'q q' 'opts media' 'opts ex' 'opts .';
+    grid-template-areas: 'q q' 'opts media' 'opts ex';
     align-items: start;
+  }
+  .qgrid.qgrid-video-open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'q' 'media' 'opts' 'ex';
   }
   .qtext {
     font-size: calc(22px * var(--fz));

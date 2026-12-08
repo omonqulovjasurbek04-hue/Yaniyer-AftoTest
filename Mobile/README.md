@@ -37,6 +37,13 @@ Bu papkada uch qism bor:
 
 > Kodni keyin o'zgartirsangiz: **Deploy → Manage deployments → ✎ → Version: New version → Deploy**. Manzil o'zgarmaydi.
 
+### Legacy parollarni hashga o'tkazish
+
+Google Sheets'dagi eski `Parol` ustuni ochiq matn bo'lishi mumkin. Kod yangilangandan so'ng Apps Script'da
+`migratePlaintextPasswordsToHash` funksiyasini bir marta ishga tushiring. Bu funksiya faqat ochiq matn
+parollarni HMAC-SHA256 bilan saltlangan hashga o'tkazadi va uni idempotent ravishda qayta ishga tushirishga
+xavfsiz. Migratsiyadan keyin Google Sheets hujjatini ham maxfiy tuting.
+
 ## 2. Admin panel (kompyuterda)
 
 `admin/index.html` ni brauzerda oching, keyin **Ulanish** ni bosing va ikkita qiymatni kiriting:

@@ -25,7 +25,18 @@ export async function request(path, method = 'GET', body, retry = true) {
 }
 export function acceptToken(value, id) { token = value; accountId = id; }
 export function clearToken() { token = undefined; accountId = undefined; renewing = null; }
-export function fetchWithAuth(url, init = {}) {
+export async function fetchWithAuth(url, init = {}) {
+  const response = await fetchForApi(url, APP.api, token, init);
+  if (response.status !== 401 || init.signal?.aborted) return response;
+  const api = new URL(APP.api, window.location.origin);
+  const target = new URL(url, window.location.origin);
+  const apiPath = api.pathname.replace(/\/$/, '');
+  if (target.origin !== api.origin || (target.pathname !== apiPath && !target.pathname.startsWith(`${apiPath}/`))) return response;
+  try {
+    await renew();
+  } catch {
+    return response;
+  }
   return fetchForApi(url, APP.api, token, init);
 }
 export function renew() {
