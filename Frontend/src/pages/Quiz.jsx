@@ -364,9 +364,10 @@ export default function Quiz() {
       .map((_, k) => (k + stRef.current.i) % n())
       .map((k) => Q(k))
       .filter((qq) => qq && isAllowed(qq));
-    const order = candidates.filter(qq => !APP.unavailableVideos.includes(qq.vid));
-    vc.total = candidates.length;
-    vc.unavailable = candidates.length - order.length;
+    const local = candidates.filter(qq => APP.localVideoIds?.includes(qq.vid));
+    const order = local.filter(qq => !APP.unavailableVideos.includes(qq.vid));
+    vc.total = local.length;
+    vc.unavailable = local.length - order.length;
     vc.failed = 0;
     if (!vc.total) return () => (vc.alive = false);
     setVd({ total: vc.total, done: 0, failed: 0, unavailable: vc.unavailable });
