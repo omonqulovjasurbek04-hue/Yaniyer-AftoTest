@@ -38,22 +38,35 @@ const absoluteSrc = value => {
   }
 };
 
-/** Account-bound mark that drifts around the picture: a leaked recording can be traced to the account. Not a download block. */
-function Watermark() {
-  const id = currentAccountId();
-  const [spot, setSpot] = useState({ x: 8, y: 10 });
+/**
+ * Account-bound mark that drifts around the picture, so a leaked recording can be traced to the account.
+ * It is created outside React and put back if someone deletes it from the DOM. A deterrent, not a download block.
+ */
+function useWatermark(wrapperRef) {
   useEffect(() => {
-    const move = () => setSpot({ x: 4 + Math.random() * 60, y: 6 + Math.random() * 72 });
+    const wrapper = wrapperRef.current;
+    const id = currentAccountId();
+    if (!wrapper || !id) return undefined;
+    const mark = document.createElement('span');
+    mark.className = 'cvp-watermark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = `ID ${String(id).replace(/-/g, '').slice(-8)}`;
+    const move = () => {
+      mark.style.left = `${4 + Math.random() * 60}%`;
+      mark.style.top = `${6 + Math.random() * 72}%`;
+    };
     move();
+    wrapper.appendChild(mark);
+    const observer = new MutationObserver(() => { if (!mark.isConnected) wrapper.appendChild(mark); });
+    observer.observe(wrapper, { childList: true });
     const timer = setInterval(move, 6000);
-    return () => clearInterval(timer);
-  }, []);
-  if (!id) return null;
-  return <span className="cvp-watermark" aria-hidden="true" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}>ID {String(id).replace(/-/g, '').slice(-8)}</span>;
+    return () => { clearInterval(timer); observer.disconnect(); mark.remove(); };
+  }, [wrapperRef]);
 }
 
 export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError, className }) {
   const wrapperRef = useRef(null);
+  useWatermark(wrapperRef);
   const hostRef = useRef(null);
   const playerRef = useRef(null);
   const qualityChangeRef = useRef(0);
@@ -146,6 +159,14 @@ export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError,
       sources: [{ src: source.src, type: source.type }],
     });
     playerRef.current = player;
+    // Deterrents only: hide the browser's download, picture-in-picture and cast entries on the <video>.
+    const media = element.querySelector('video');
+    if (media) {
+      media.setAttribute('controlsList', 'nodownload noplaybackrate');
+      media.setAttribute('disablePictureInPicture', '');
+      media.setAttribute('disableRemotePlayback', '');
+      media.draggable = false;
+    }
     const onLoading = () => setLoading(true);
     const onReady = () => { setLoading(false); setPlaybackError(false); };
     const sync = () => {
@@ -271,11 +292,12 @@ export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError,
       onPointerMove={showControls}
       onPointerDown={showControls}
       onKeyDown={handleKeyDown}
+      onContextMenu={event => event.preventDefault()}
+      onDragStart={event => event.preventDefault()}
       tabIndex={0}
       aria-label="Video player. Bo‘sh joy: ijro, chap va o‘ng: 10 soniya, M: ovoz, F: to‘liq ekran"
     >
       <div ref={hostRef} className="cvp-media" />
-      <Watermark />
       <button type="button" className="cvp-surface" onClick={togglePlay} onDoubleClick={handleSurfaceDoubleClick} aria-label={playing ? 'Videoni to‘xtatish' : 'Videoni ijro etish'} title="Ikki marta bosish: 10 soniya o‘tkazish yoki to‘liq ekran" />
       {loading && !playbackError && <div className="cvp-loading" role="status"><span className="cvp-spinner" />Video yuklanmoqda…</div>}
       {playbackError && <div className="cvp-error" role="alert"><span>Video ochilmadi</span><button type="button" onClick={() => setRetryKey(key => key + 1)}>Qayta urinish</button></div>}
