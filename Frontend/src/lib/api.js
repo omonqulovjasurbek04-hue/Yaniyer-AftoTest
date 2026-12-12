@@ -24,6 +24,7 @@ export async function request(path, method = 'GET', body, retry = true) {
   return result.data;
 }
 export function acceptToken(value, id) { token = value; accountId = id; }
+export const currentAccountId = () => accountId;
 export function clearToken() { token = undefined; accountId = undefined; renewing = null; }
 export async function fetchWithAuth(url, init = {}) {
   const response = await fetchForApi(url, APP.api, token, init);

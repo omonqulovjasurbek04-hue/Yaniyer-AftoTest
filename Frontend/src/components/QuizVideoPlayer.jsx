@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { APP } from '../lib/config.js';
-import { fetchWithAuth } from '../lib/api.js';
+import { currentAccountId, fetchWithAuth } from '../lib/api.js';
 import { preferredVideoQuality, saveVideoQuality, videoSource, VIDEO_QUALITIES } from '../lib/videoQuality.js';
 import videojs from 'video.js';
 
@@ -37,6 +37,20 @@ const absoluteSrc = value => {
     return value;
   }
 };
+
+/** Account-bound mark that drifts around the picture: a leaked recording can be traced to the account. Not a download block. */
+function Watermark() {
+  const id = currentAccountId();
+  const [spot, setSpot] = useState({ x: 8, y: 10 });
+  useEffect(() => {
+    const move = () => setSpot({ x: 4 + Math.random() * 60, y: 6 + Math.random() * 72 });
+    move();
+    const timer = setInterval(move, 6000);
+    return () => clearInterval(timer);
+  }, []);
+  if (!id) return null;
+  return <span className="cvp-watermark" aria-hidden="true" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}>ID {String(id).replace(/-/g, '').slice(-8)}</span>;
+}
 
 export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError, className }) {
   const wrapperRef = useRef(null);
@@ -261,6 +275,7 @@ export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError,
       aria-label="Video player. Bo‘sh joy: ijro, chap va o‘ng: 10 soniya, M: ovoz, F: to‘liq ekran"
     >
       <div ref={hostRef} className="cvp-media" />
+      <Watermark />
       <button type="button" className="cvp-surface" onClick={togglePlay} onDoubleClick={handleSurfaceDoubleClick} aria-label={playing ? 'Videoni to‘xtatish' : 'Videoni ijro etish'} title="Ikki marta bosish: 10 soniya o‘tkazish yoki to‘liq ekran" />
       {loading && !playbackError && <div className="cvp-loading" role="status"><span className="cvp-spinner" />Video yuklanmoqda…</div>}
       {playbackError && <div className="cvp-error" role="alert"><span>Video ochilmadi</span><button type="button" onClick={() => setRetryKey(key => key + 1)}>Qayta urinish</button></div>}
