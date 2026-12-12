@@ -119,6 +119,9 @@ const sendHlsFile = async (res: Response, id: string, requested: string) => {
   return res.sendFile(absolute);
 };
 
+/** A <video> element sends Sec-Fetch-Dest: video; a script fetch() sends "empty". Browsers that omit the header are let through (no cookie, no access anyway). */
+export const isVideoElementRequest = (dest: string | undefined): boolean => dest === undefined || dest === "video";
+
 const sendMp4 = async (res: Response, id: string) => {
   const absolute = path.join(videoRoot, `${id}.mp4`);
   if (!(await existing(absolute))) return res.sendStatus(404);
@@ -187,6 +190,7 @@ questionHlsRoutes.get("/session/play/:id/:file(*)", asyncHandler(async (req, res
 questionHlsRoutes.get("/session/mp4/:id", asyncHandler(async (req, res) => {
   const id = req.params.id;
   if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
+  if (!isVideoElementRequest(req.get("sec-fetch-dest"))) return res.sendStatus(403);
   if (!sessionClaims(req, id)) return res.sendStatus(403);
   return sendMp4(res, id);
 }));
@@ -210,6 +214,7 @@ questionHlsRoutes.get("/mp4/:token", asyncHandler(async (req, res) => {
   const claims = verifyMediaToken(secret(), req.params.token);
   const id = claims?.assetId?.startsWith("question:") ? claims.assetId.slice(9) : "";
   if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
+  if (!isVideoElementRequest(req.get("sec-fetch-dest"))) return res.sendStatus(403);
   if (!hasPlaybackProof(req, claims)) return res.sendStatus(403);
   return sendMp4(res, id);
 }));
