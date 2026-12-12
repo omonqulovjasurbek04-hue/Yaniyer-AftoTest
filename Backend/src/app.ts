@@ -33,6 +33,7 @@ import { authMiddleware } from "./middleware/auth.middleware";
 import { questionHlsRoutes } from "./routes/questionHls.routes";
 import { redactUrl } from "./utils/redact";
 import { asyncHandler } from "./middleware/asyncHandler";
+import { requireAdminTwoFactor } from "./middleware/twoFactor.middleware";
 import { i18nMiddleware } from "./lib/i18n";
 import { metricsMiddleware, renderMetrics } from "./lib/monitoring";
 import { redisStatus } from "./lib/redis";
@@ -264,6 +265,8 @@ app.use("/api", studentTeachingRoutes);
 app.use("/api", questionRoutes);
 app.use("/api", staffRoutes);
 app.use("/api/video", videoProgressRoutes);
+// Admin panel roles must have 2FA when ADMIN_2FA_REQUIRED=true; the routers below still run their own auth.
+app.use("/api/admin", asyncHandler(authMiddleware), requireAdminTwoFactor);
 app.use("/api/admin/catalog", adminCatalogRoutes);
 app.use("/api/admin/categories", adminCategoryRoutes);
 app.use("/api/admin/audit", auditRoutes);
