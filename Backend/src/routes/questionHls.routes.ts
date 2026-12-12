@@ -8,6 +8,7 @@ import { signMediaToken, verifyMediaToken } from "../lib/media/signing";
 import { hlsContentType, hlsFile } from "../lib/media/keys";
 import { QUESTION_HLS_ID_RE, deriveQuestionHlsKey, questionHlsSecret } from "../lib/media/questionHls";
 import { canWatchQuestionVideos } from "../services/access.service";
+import { videoAccessRateLimiter } from "../middleware/rateLimit.middleware";
 import { readCookie } from "../utils/cookies";
 import { redactUrl } from "../utils/redact";
 
@@ -142,6 +143,7 @@ questionHlsRoutes.get(
 questionHlsRoutes.post(
   "/:id/access",
   asyncHandler(authMiddleware),
+  videoAccessRateLimiter,
   asyncHandler(async (req: AuthRequest, res) => {
     const id = req.params.id;
     if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);

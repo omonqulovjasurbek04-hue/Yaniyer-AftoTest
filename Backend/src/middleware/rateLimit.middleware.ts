@@ -32,6 +32,9 @@ export const verificationRateLimiter = limiter("verify", 15 * 60 * 1000, 5, "Too
 export const refreshRateLimiter = limiter("refresh", 60 * 1000, 60, "Too many session refreshes, please try again shortly");
 export const testRateLimiter = limiter("test", 60 * 1000, 120, "Too many test requests, please try again shortly");
 
+// Question-video grants: a viewer needs a handful per minute; bulk download scripts need all 20 at once.
+export const videoAccessRateLimiter = limiter("video-access", 60 * 1000, 8, "Too many video requests, please try again shortly");
+
 export const contactRateLimiter = limiter("contact", 60 * 60 * 1000, 5, "Too many messages, please try again later");
 
 export default authRateLimiter;
