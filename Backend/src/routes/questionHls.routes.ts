@@ -7,6 +7,7 @@ import { env } from "../config/env";
 import { signMediaToken, verifyMediaToken } from "../lib/media/signing";
 import { hlsContentType, hlsFile } from "../lib/media/keys";
 import { QUESTION_HLS_ID_RE, deriveQuestionHlsKey, questionHlsSecret } from "../lib/media/questionHls";
+import { canWatchQuestionVideos } from "../services/access.service";
 import { readCookie } from "../utils/cookies";
 import { redactUrl } from "../utils/redact";
 
@@ -144,6 +145,7 @@ questionHlsRoutes.post(
   asyncHandler(async (req: AuthRequest, res) => {
     const id = req.params.id;
     if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
+    if (!(await canWatchQuestionVideos(req.user!))) return res.sendStatus(403);
     const qualities = await availableQualities(id);
     const hls = qualities.length > 0;
     if (!hls && !(await existing(path.join(videoRoot, `${id}.mp4`)))) return res.sendStatus(404);

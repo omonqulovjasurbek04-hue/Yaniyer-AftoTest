@@ -31,6 +31,21 @@ export const canAccessCourse = async (viewer: { userId: string; role: string } |
   return enrollment ? isEnrollmentActive(enrollment) : false;
 };
 
+/**
+ * Question videos belong to the paid "video" tariff (AVTOTEST_VIDEO_PACKAGE_ID). Staff who open every course
+ * are exempt; when the package id is not configured nobody else gets in (fail closed).
+ */
+export const canWatchQuestionVideos = async (viewer: { userId: string; role: string }): Promise<boolean> => {
+  if (opensEverything(viewer.role)) return true;
+  const packageId = process.env.AVTOTEST_VIDEO_PACKAGE_ID;
+  if (!packageId) return false;
+  const rows = await prisma.enrollment.findMany({
+    where: { userId: viewer.userId, packageId, status: "ACTIVE" },
+    select: { status: true, startsAt: true, expiresAt: true },
+  });
+  return rows.some((row) => isEnrollmentActive(row));
+};
+
 /** Course ids the viewer may open, for list endpoints (one query instead of one per course). */
 export const accessibleCourseIds = async (viewer: { userId: string; role: string } | undefined): Promise<"all" | Set<string>> => {
   if (!env.ENFORCE_ENROLLMENT) return "all";
