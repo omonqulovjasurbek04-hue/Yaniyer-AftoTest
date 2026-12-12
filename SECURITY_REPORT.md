@@ -9,7 +9,7 @@ Tekshiruv chegarasi: mahalliy mashinada `tsc`, `eslint`, `vitest` (mock'li unit 
 
 | Vazifa | Daraja | Holat | Fayllar | Testlar | Izoh |
 |---|---|---|---|---|---|
-| Savol videosi grantida tarif tekshiruvi yo'q (mehmon ham oladi) | Yuqori | bajarildi | `Backend/src/services/access.service.ts`, `Backend/src/routes/questionHls.routes.ts` | `tests/questionVideoAccess.test.ts` (5) | `AVTOTEST_VIDEO_PACKAGE_ID` majburiy, yo'q bo'lsa xodimdan boshqa hamma rad etiladi. DB bilan route testi yo'q. |
+| Savol videosi grantida tarif tekshiruvi yo'q (mehmon ham oladi) | Yuqori | bajarildi | `Backend/src/services/access.service.ts`, `Backend/src/routes/questionHls.routes.ts` | `tests/questionVideoAccess.test.ts` (5) | `AVTOTEST_VIDEO_PACKAGE_ID` majburiy, yo'q bo'lsa xodimdan boshqa hamma rad etiladi. Re-test `/api/content/videos/:id.mp4` yo'lida teshik topdi; u ham yopildi (`app.ts`), `publicVideos.test.ts` entitlement mock'i bilan tuzatildi. DB bilan route testi yo'q. |
 | `/api/content/hls/:id/access` rate limit yo'q | O'rta | bajarildi | `Backend/src/middleware/rateLimit.middleware.ts`, `questionHls.routes.ts` | Alohida test yo'q | 8 so'rov/daqiqa. Testda limit o'chirilgan (`NODE_ENV=test`), 429 sinalmadi. |
 | mp4 fallback skript `fetch()` bilan olinadi | O'rta | qisman | `questionHls.routes.ts` | `questionVideoAccess.test.ts` (1) | `Sec-Fetch-Dest` tekshiruvi; sarlavhani soxtalashtirish oson. HLS yo'q bo'lsa to'liq MP4 hamon beriladi. |
 | Video tarqalganda manbani aniqlab bo'lmaydi | Past | qisman | `Frontend/src/components/QuizVideoPlayer.jsx`, `.css`, `Frontend/src/lib/api.js` | Brauzerda ko'zdan kechirildi (videosiz) | Player ustidagi overlay, DevTools yoki `ffmpeg` bilan chetlab o'tiladi. Haqiqiy video, to'liq ekran, mobil sinalmadi. |

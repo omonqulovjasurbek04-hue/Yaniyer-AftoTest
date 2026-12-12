@@ -29,7 +29,8 @@ import { publicCategoryRoutes, adminCategoryRoutes } from "./routes/category.rou
 import videoProgressRoutes from "./routes/videoProgress.routes";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { error } from "./utils/apiResponse";
-import { authMiddleware } from "./middleware/auth.middleware";
+import { authMiddleware, AuthRequest } from "./middleware/auth.middleware";
+import { canWatchQuestionVideos } from "./services/access.service";
 import { questionHlsRoutes } from "./routes/questionHls.routes";
 import { redactUrl } from "./utils/redact";
 import { asyncHandler } from "./middleware/asyncHandler";
@@ -225,6 +226,14 @@ app.use(
 app.use(
   "/api/content/videos",
   asyncHandler(authMiddleware),
+  asyncHandler(async (req: AuthRequest, res, next) => {
+    // Same entitlement as the HLS grant: the paid video tariff (or staff).
+    if (!(await canWatchQuestionVideos(req.user!))) {
+      res.sendStatus(403);
+      return;
+    }
+    next();
+  }),
   (req, res, next) => {
     if (!/^\/\d+_\d+\.mp4$/.test(req.path)) {
       res.sendStatus(404);

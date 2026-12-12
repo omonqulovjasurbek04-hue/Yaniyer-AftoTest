@@ -39,6 +39,8 @@ beforeAll(async () => {
     return clipIds.map((id) => ({ id }));
   });
   vi.spyOn(prisma.user, "findUnique").mockResolvedValue({ id: testUserId, role: "STUDENT", isActive: true, tokenVersion: 0 } as never);
+  process.env.AVTOTEST_VIDEO_PACKAGE_ID = "pkg-video";
+  vi.spyOn(prisma.enrollment, "findMany").mockResolvedValue([{ status: "ACTIVE", startsAt: new Date(0), expiresAt: null }] as never);
   vi.spyOn(prisma.refreshToken, "findFirst").mockResolvedValue({ id: "session-1" } as never);
   auth = { Authorization: `Bearer ${generateToken({ userId: testUserId, role: "STUDENT", tv: 0, sid: "test-family" })}` };
   app = importedApp;
