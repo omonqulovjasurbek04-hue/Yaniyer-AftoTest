@@ -18,4 +18,13 @@ describe("access JWT session binding", () => {
 
     expect(() => verifyToken(token)).toThrow("Invalid token payload");
   });
+
+  it("rejects tokens signed with an algorithm other than HS256", () => {
+    const claims = { userId: "user-1", role: "USER", tv: 0, sid: "family-1" };
+    const hs512 = jwt.sign(claims, env.JWT_SECRET, { audience: "access", algorithm: "HS512" });
+    const none = jwt.sign(claims, "", { audience: "access", algorithm: "none" });
+
+    expect(() => verifyToken(hs512)).toThrow();
+    expect(() => verifyToken(none)).toThrow();
+  });
 });

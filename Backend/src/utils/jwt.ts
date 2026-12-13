@@ -21,7 +21,7 @@ export const generateToken = (payload: JwtPayload): string => {
 };
 
 export const verifyToken = (token: string): JwtPayload => {
-  const decoded = jwt.verify(token, env.JWT_SECRET, { audience: ACCESS_AUDIENCE });
+  const decoded = jwt.verify(token, env.JWT_SECRET, { audience: ACCESS_AUDIENCE, algorithms: ["HS256"] });
   if (typeof decoded === "string" || !decoded.userId || !decoded.role || typeof decoded.tv !== "number" || typeof decoded.sid !== "string" || !decoded.sid) {
     throw new Error("Invalid token payload");
   }
@@ -33,7 +33,7 @@ export const generateTwoFactorChallenge = (userId: string, tv: number): string =
   jwt.sign({ uid: userId, tv }, env.JWT_SECRET, { expiresIn: TWO_FACTOR_TTL, audience: TWO_FACTOR_AUDIENCE });
 
 export const verifyTwoFactorChallenge = (token: string): { userId: string; tv: number } => {
-  const decoded = jwt.verify(token, env.JWT_SECRET, { audience: TWO_FACTOR_AUDIENCE });
+  const decoded = jwt.verify(token, env.JWT_SECRET, { audience: TWO_FACTOR_AUDIENCE, algorithms: ["HS256"] });
   if (typeof decoded === "string" || !decoded.uid || typeof decoded.tv !== "number") throw new Error("Invalid challenge");
   return { userId: String(decoded.uid), tv: decoded.tv };
 };

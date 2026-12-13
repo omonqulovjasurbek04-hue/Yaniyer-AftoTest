@@ -54,17 +54,8 @@ export const freeOk = (name, a, b) =>
     ['home', 'tickets', 'tariffs', 'profile', 'settings'].includes(name) ||
     (name === 'quiz' && (a === 'mistakes' || a === 'saved' || (a === 'ticket' && +b >= 1 && +b <= FREE_T)));
 
-export const videoUrl = (q) => {
-    if (!q.vid) return null;
-    const local = APP.localVideoIds?.includes(q.vid);
-    const base = local ? APP.videoBase : APP.videoFallbackBase || APP.videoBase;
-    const extension = local ? APP.videoExt : APP.videoFallbackExt || APP.videoExt;
-    if (!base) return null;
-    const resolvedBase = base.startsWith('/')
-        ? new URL(base, new URL(APP.api, window.location.origin)).toString()
-        : base;
-    return resolvedBase + encodeURIComponent(q.vid) + extension;
-};
+/** Only clips packaged as encrypted HLS on our server can play; there are no direct video URLs. */
+export const hasLocalVideo = (q) => !!q.vid && !!APP.localVideoIds?.includes(q.vid);
 
 export const byId = {};
 questions.forEach((q) => (byId[q.id] = q));

@@ -25,6 +25,66 @@ var COLS = ['Login', 'Parol', 'Ism familiya', 'Muddat (kun)', 'Holat', 'Qurilma 
 var PLAN_DAYS = { video: 15, oddiy: 30 };
 var C = {}; COLS.forEach(function (n, i) { C[n] = i; });
 var DAY = 864e5;
+var PASSWORD_ITERATIONS = 12000;
+var LOGIN_LIMIT = 10;
+var LOGIN_LIMIT_SECONDS = 900;
+
+function passwordHash(password) {
+  var pass = String(password || '');
+  var salt = Utilities.getUuid().replace(/-/g, '');
+  var digest = pass;
+  for (var i = 0; i < PASSWORD_ITERATIONS; i++) {
+    digest = Utilities.base64EncodeWebSafe(
+      Utilities.computeHmacSignature(
+        Utilities.MacAlgorithm.HMAC_SHA_256,
+        pass + ':' + i,
+        salt
+      )
+    );
+  }
+  return 'sha256-hmac$' + PASSWORD_ITERATIONS + '$' + salt + '$' + digest;
+}
+
+function verifyPassword(stored, password) {
+  var value = String(stored || '');
+  if (value.indexOf('sha256-hmac$') !== 0) return value === String(password || '');
+  var parts = value.split('$');
+  if (parts.length !== 4) return false;
+  var iterations = Math.min(Math.max(parseInt(parts[1], 10) || 0, 1), PASSWORD_ITERATIONS);
+  var salt = parts[2];
+  var expected = parts[3];
+  var pass = String(password || '');
+  var digest = pass;
+  for (var i = 0; i < iterations; i++) {
+    digest = Utilities.base64EncodeWebSafe(
+      Utilities.computeHmacSignature(
+        Utilities.MacAlgorithm.HMAC_SHA_256,
+        pass + ':' + i,
+        salt
+      )
+    );
+  }
+  if (digest.length !== expected.length) return false;
+  var mismatch = 0;
+  for (var j = 0; j < digest.length; j++) mismatch |= digest.charCodeAt(j) ^ expected.charCodeAt(j);
+  return mismatch === 0;
+}
+
+/** One-time, idempotent migration: plaintext passwords become HMAC-SHA256 hashes. */
+function migratePlaintextPasswordsToHash() {
+  var sh = users();
+  if (!sh) return { ok: false, error: 'setup' };
+  var v = sh.getDataRange().getValues();
+  var changed = 0;
+  for (var i = 1; i < v.length; i++) {
+    var stored = String(v[i][C['Parol']] || '');
+    if (stored && stored.indexOf('sha256-hmac$') !== 0) {
+      sh.getRange(i + 1, C['Parol'] + 1).setValue(passwordHash(stored));
+      changed++;
+    }
+  }
+  return { ok: true, changed: changed };
+}
 
 // ---------------- o'rnatish ----------------
 function setup() {
@@ -85,7 +145,7 @@ function handle(req) {
     if (a === 'register') return register(req);
     if (a === 'check') return check(req);
     if (a.indexOf('admin_') === 0) {
-      if (!req.key || String(req.key) !== String(cfg().adminKey)) return { ok: false, error: 'key' };
+      if (!req.key || !constantTimeEqual(String(req.key), String(cfg().adminKey))) return { ok: false, error: 'key' };
       return admin(a.slice(6), req);
     }
     return { ok: false, error: 'action' };
@@ -113,6 +173,30 @@ function findUser(login) {
   var v = users().getDataRange().getValues();
   for (var i = 1; i < v.length; i++) if (String(v[i][C['Login']]).trim().toLowerCase() === login) return { row: i + 1, v: v[i] };
   return null;
+}
+function loginAttemptKey(login) {
+  return 'login_attempts:' + String(login || '').trim().toLowerCase();
+}
+function loginAllowed(login) {
+  var cache = CacheService.getScriptCache();
+  var key = loginAttemptKey(login);
+  return (+cache.get(key || '')) < LOGIN_LIMIT;
+}
+function recordFailedLogin(login) {
+  var cache = CacheService.getScriptCache();
+  var key = loginAttemptKey(login);
+  var count = (+cache.get(key || '') || 0) + 1;
+  cache.put(key, String(count), LOGIN_LIMIT_SECONDS);
+}
+function clearFailedLogins(login) {
+  CacheService.getScriptCache().remove(loginAttemptKey(login));
+}
+function constantTimeEqual(a, b) {
+  var left = String(a || ''), right = String(b || '');
+  if (left.length !== right.length) return false;
+  var mismatch = 0;
+  for (var i = 0; i < left.length; i++) mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return mismatch === 0;
 }
 function put(u, col, val) { users().getRange(u.row, C[col] + 1).setValue(val); u.v[C[col]] = val; }
 function ms(d) { return d instanceof Date ? d.getTime() : (d ? new Date(d).getTime() : 0); }
@@ -148,8 +232,17 @@ function reply(u, extra) {
 
 // ---------------- o'quvchi so'rovlari ----------------
 function login(req) {
-  var u = findUser(req.login), dev = String(req.device || '').slice(0, 120);
-  if (!u || String(u.v[C['Parol']]).trim() !== String(req.password || '').trim()) { log(req.login, 'login', "noto'g'ri parol", dev); return { ok: false, error: 'creds' }; }
+  var loginName = String(req.login || '').trim();
+  var u = findUser(loginName), dev = String(req.device || '').slice(0, 120);
+  if (!loginAllowed(loginName)) { log(loginName, 'login', 'rate limited', dev); return { ok: false, error: 'rate' }; }
+  if (!u || !verifyPassword(String(u.v[C['Parol']]).trim(), String(req.password || '').trim())) {
+    recordFailedLogin(loginName);
+    log(loginName, 'login', "noto'g'ri parol", dev);
+    return { ok: false, error: 'creds' };
+  }
+  var storedPassword = String(u.v[C['Parol']]).trim();
+  if (storedPassword.indexOf('sha256-hmac$') !== 0) put(u, 'Parol', passwordHash(String(req.password || '').trim()));
+  clearFailedLogins(loginName);
   if (status(u) === 'bloklangan') { log(req.login, 'login', 'bloklangan', dev); return { ok: false, error: 'blocked' }; }
   var bound = String(u.v[C['Qurilma ID']] || '');
   if (bound && bound !== String(req.deviceId)) { log(req.login, 'login', 'boshqa qurilma', dev); return { ok: false, error: 'device' }; }
@@ -189,7 +282,7 @@ function register(req) {
       return { ok: false, error: 'hasAccount', login: String(v[i][C['Login']]) };
     }
   var now = new Date(), token = Utilities.getUuid(), row = COLS.map(function () { return ''; });
-  row[C['Login']] = login; row[C['Parol']] = pass; row[C['Ism familiya']] = name;
+    row[C['Login']] = login; row[C['Parol']] = passwordHash(pass); row[C['Ism familiya']] = name;
   row[C['Holat']] = 'faol'; row[C['Tarif']] = 'bepul';
   row[C['Qurilma ID']] = devId; row[C['Qurilma']] = dev; row[C['Token']] = token;
   row[C['Birinchi kirish']] = now; row[C['Oxirgi faollik']] = now; row[C['Yaratilgan']] = now;
@@ -234,7 +327,7 @@ function admin(a, req) {
       var login = String(it.login || '').trim();
       if (!login || findUser(login)) { skipped.push(login); return; }
       var row = COLS.map(function () { return ''; });
-      row[C['Login']] = login; row[C['Parol']] = String(it.password || '');
+      row[C['Login']] = login; row[C['Parol']] = passwordHash(String(it.password || ''));
       var pl = it.plan === 'video' ? 'video' : 'oddiy';
       row[C['Tarif']] = pl;
       row[C['Muddat (kun)']] = +it.days || PLAN_DAYS[pl];
@@ -273,7 +366,7 @@ function admin(a, req) {
     }
     log(req.login, 'admin', 'tarif: ' + np, ''); return { ok: true };
   }
-  if (a === 'setPassword') { put(u, 'Parol', String(req.password || '')); return { ok: true }; }
+  if (a === 'setPassword') { put(u, 'Parol', passwordHash(String(req.password || ''))); return { ok: true }; }
   if (a === 'note') { put(u, 'Izoh', String(req.note || '')); return { ok: true }; }
   if (a === 'delete') { sh.deleteRow(u.row); log(req.login, 'admin', "o'chirildi", ''); return { ok: true }; }
   return { ok: false, error: 'action' };

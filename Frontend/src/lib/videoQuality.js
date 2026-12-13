@@ -25,7 +25,7 @@ export function effectiveVideoQuality(preference, available) {
 }
 
 export function videoSource(playback, preference) {
-  if (playback.type !== 'hls') return { src: playback.src, type: 'video/mp4', quality: 'original' };
+  if (playback.type !== 'hls') return { src: playback.src, type: playback.type || 'video/mp4', quality: 'original' };
   const quality = effectiveVideoQuality(preference, playback.qualities);
   return {
     src: quality === 'auto' ? playback.src : new URL(`${quality}p/index.m3u8`, playback.src).toString(),

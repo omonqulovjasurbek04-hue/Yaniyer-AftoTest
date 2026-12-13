@@ -17,6 +17,14 @@ if [ "${CONFIRM_RESTORE:-}" != "yes" ]; then
   exit 2
 fi
 
+if [[ "$DUMP" == *.enc ]]; then
+  : "${BACKUP_PASSPHRASE:?Set BACKUP_PASSPHRASE to restore an encrypted backup}"
+  tmpdump="$(mktemp)"
+  trap 'rm -f -- "$tmpdump"' EXIT
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:BACKUP_PASSPHRASE -in "$DUMP" -out "$tmpdump"
+  DUMP="$tmpdump"
+fi
+
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" exec -T db \
   sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore --clean --if-exists --no-owner --username="$POSTGRES_USER" --dbname="$POSTGRES_DB"' \
   < "$DUMP"

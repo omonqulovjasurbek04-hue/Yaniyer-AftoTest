@@ -2,112 +2,22 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 import Icon from '../components/Icon.jsx';
+import QuizVideoPlayer from '../components/QuizVideoPlayer.jsx';
+import 'video.js/dist/video-js.css';
+import '../components/QuizVideoPlayer.css';
 import { CB, PageHead, Tabs, TopBar } from '../components/ui.jsx';
 import { APP } from '../lib/config.js';
 import { S } from '../lib/store.js';
 import { L } from '../lib/license.js';
-import { byId, tickets, topics, all, questions, progress, imgSrc, FREE_VID } from '../lib/questions.js';
+import { byId, tickets, topics, all, questions, progress, imgSrc, hasLocalVideo, FREE_VID } from '../lib/questions.js';
 import { fmt, shuffle, cx } from '../lib/utils.js';
 import { fetchWithAuth } from '../lib/api.js';
 import { videoDownloadLabel } from '../lib/videoDownload.js';
-import { preferredVideoQuality, saveVideoQuality, videoSource, VIDEO_QUALITIES } from '../lib/videoQuality.js';
-import videojs from 'video.js';
-import 'video.js/dist/video-js.css';
 
 const BTN =
   'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-line bg-card px-5 font-fh text-[15px] font-bold leading-5 transition-colors hover:bg-high disabled:opacity-50';
 const BTNP = BTN + ' border-pri bg-pri text-onpri hover:bg-onpric';
 const getLogo = () => imgSrc('logo.webp');
-
-function VideoJsVideo({ src, poster, autoPlay, muted, onError, className }) {
-  const hostRef = useRef(null);
-  const playerRef = useRef(null);
-  const qualityChangeRef = useRef(0);
-  const onErrorRef = useRef(onError);
-  const [playback, setPlayback] = useState(null);
-  const [qualityPreference, setQualityPreference] = useState(preferredVideoQuality);
-  const qualityPreferenceRef = useRef(qualityPreference);
-  onErrorRef.current = onError;
-
-  useEffect(() => {
-    let active = true;
-    setPlayback(null);
-    fetchWithAuth(`${APP.api}/content/hls/${encodeURIComponent(src)}/access`, { method: 'POST' })
-      .then(async response => {
-        if (!response.ok) throw new Error(`HLS access ${response.status}`);
-        return response.json();
-      })
-      .then(({ url, type, qualities }) => {
-        if (active) setPlayback({
-          src: new URL(url, new URL(APP.api, window.location.origin)).toString(),
-          type,
-          qualities: VIDEO_QUALITIES.filter(height => Array.isArray(qualities) && qualities.includes(height)),
-        });
-      })
-      .catch(error => { if (active) onErrorRef.current?.(error); });
-    return () => { active = false; };
-  }, [src]);
-
-  useEffect(() => {
-    if (!playback) return;
-    const element = document.createElement('video-js');
-    element.className = 'video-js vjs-big-play-centered';
-    hostRef.current.appendChild(element);
-    const source = videoSource(playback, qualityPreferenceRef.current);
-    const player = videojs(element, {
-      controls: true,
-      fluid: true,
-      preload: 'metadata',
-      autoplay: autoPlay,
-      muted,
-      playsinline: true,
-      poster: poster || undefined,
-      sources: [{ src: source.src, type: source.type }],
-      controlBar: { pictureInPictureToggle: false },
-    });
-    playerRef.current = player;
-    player.on('error', () => onErrorRef.current?.(player.error()));
-    return () => {
-      if (playerRef.current === player) playerRef.current = null;
-      player.dispose();
-    };
-  }, [playback, poster, autoPlay, muted]);
-
-  const changeQuality = (event) => {
-    const preference = event.target.value;
-    qualityPreferenceRef.current = preference;
-    setQualityPreference(preference);
-    saveVideoQuality(preference);
-    const player = playerRef.current;
-    if (!player || !playback) return;
-    const source = videoSource(playback, preference);
-    if (player.currentSrc() === source.src) return;
-    const position = player.currentTime() || 0;
-    const wasPlaying = !player.paused();
-    const changeNumber = ++qualityChangeRef.current;
-    player.one('loadedmetadata', () => {
-      if (changeNumber !== qualityChangeRef.current) return;
-      if (position > 0) player.currentTime(Math.min(position, Math.max(0, (player.duration() || position + 1) - 0.25)));
-      if (wasPlaying) player.play()?.catch(() => {});
-    });
-    player.src({ src: source.src, type: source.type });
-  };
-
-  return (
-    <div className={`relative h-full w-full ${className || ''}`}>
-      <div ref={hostRef} className="h-full w-full" />
-      {playback?.type === 'hls' && playback.qualities.length > 0 && (
-        <label className="absolute left-2 top-2 z-10 flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-xs font-semibold text-white">
-          <span>Sifat</span>
-          <select aria-label="Video sifati" className="bg-transparent text-white outline-none" value={videoSource(playback, qualityPreference).quality} onChange={changeQuality}>
-            <option className="bg-black text-white" value="auto">Avto</option>
-            {playback.qualities.map(height => <option className="bg-black text-white" key={height} value={height}>{height}p</option>)}
-          </select>
-        </label>
-      )}
-    </div>
-  );
-}
 
 function special(p) {
   const st = S.stats();
@@ -259,7 +169,7 @@ export default function Quiz() {
   const elapsed = () => (Date.now() - st.t0) / 1000;
   const reveal = (i) => st.done || (st.ans[i] != null && !SET.examView);
   const perm = (i) => st.perm[i] || (st.perm[i] = SET.shufA ? shuffle(Q(i).o.map((_, k) => k)) : Q(i).o.map((_, k) => k));
-  const vidAllowed = (q) => !!(cfg.c.video && q.vid && !APP.unavailableVideos.includes(q.vid) && (FREE_VID.includes(q.ticket) || L.hasVideo()));
+  const vidAllowed = (q) => !!(cfg.c.video && hasLocalVideo(q) && !APP.unavailableVideos.includes(q.vid) && (FREE_VID.includes(q.ticket) || L.hasVideo()));
   const vidReady = (q) => vidAllowed(q) && !!APP.videoBase && !st.badVid[q.id];
 
   const schedule = (fn, ms) => {
@@ -454,9 +364,10 @@ export default function Quiz() {
       .map((_, k) => (k + stRef.current.i) % n())
       .map((k) => Q(k))
       .filter((qq) => qq && isAllowed(qq));
-    const order = candidates.filter(qq => !APP.unavailableVideos.includes(qq.vid));
-    vc.total = candidates.length;
-    vc.unavailable = candidates.length - order.length;
+    const local = candidates.filter(qq => APP.localVideoIds?.includes(qq.vid));
+    const order = local.filter(qq => !APP.unavailableVideos.includes(qq.vid));
+    vc.total = local.length;
+    vc.unavailable = local.length - order.length;
     vc.failed = 0;
     if (!vc.total) return () => (vc.alive = false);
     setVd({ total: vc.total, done: 0, failed: 0, unavailable: vc.unavailable });
@@ -534,11 +445,11 @@ export default function Quiz() {
       return (
         <div className="qimg relative block w-full overflow-hidden rounded-2xl border border-line bg-black">
           <div className="videojs-shell rounded-2xl">
-          <VideoJsVideo
+          <QuizVideoPlayer
             src={src}
-            autoPlay
+            poster={q.img ? imgSrc(q.img) : undefined}
+            autoPlay={!!st.vidAuto[i]}
             muted={!!st.vidAuto[i]}
-            poster={q.img}
             onError={() => onVideoError(q)}
             className="block max-h-[42vh] w-full bg-black desk:max-h-[52vh]"
           />
@@ -588,7 +499,7 @@ export default function Quiz() {
           <span>{t('watchVid')}</span>
         </button>
       );
-    else if (cfg.c.video && q.vid && !APP.unavailableVideos.includes(q.vid) && wrong && !vidAllowed(q))
+    else if (cfg.c.video && hasLocalVideo(q) && !APP.unavailableVideos.includes(q.vid) && wrong && !vidAllowed(q))
       over = (
         <Link
           to="/tariffs"
@@ -699,7 +610,7 @@ export default function Quiz() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-bg" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div className="flex h-full flex-col bg-bg desk:h-auto" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <header className="relative z-10 flex-none border-b border-line bg-hdr pt-[var(--st)]">
         <div className="container flex items-center gap-2 px-4 py-3 desk:px-6">
           <Link to={cfg.c.back} className={CB} aria-label={t('back')} data-go={cfg.c.back}>
@@ -750,9 +661,9 @@ export default function Quiz() {
 
       {many ? nums(true) : null}
 
-      <main id="qs" ref={bodyRef} className="flex-1 overflow-y-auto">
-        <div className="container flex flex-col gap-4 px-4 pb-8 pt-4 desk:px-6">
-          <section className="qgrid">
+      <main id="qs" ref={bodyRef} className="flex-1 overflow-y-auto desk:flex-none desk:overflow-visible">
+        <div className="container flex flex-col gap-4 px-4 pb-8 pt-4 desk:pb-4 desk:px-6">
+          <section className={cx('qgrid', st.vid[i] && vidReady(q) && 'qgrid-video-open')}>
             <h2 className="ga-q qtext m-0 font-fh font-bold text-balance">{tx(q.q)}</h2>
             <div className="ga-media flex flex-col gap-2">{media()}</div>
             <div className="ga-opts flex flex-col gap-2 desk:gap-3" role="group">

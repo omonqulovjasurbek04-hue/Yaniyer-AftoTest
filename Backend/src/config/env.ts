@@ -55,6 +55,11 @@ const storageDriver = (process.env.STORAGE_DRIVER || "local").toLowerCase();
 if (!["local", "s3"].includes(storageDriver)) {
   throw new Error("STORAGE_DRIVER must be local or s3");
 }
+// Production media must live in a private bucket: Render's disk is public to nobody but is wiped on every deploy,
+// and "local" there has meant media silently disappearing or being served from the repo checkout.
+if (nodeEnv === "production" && storageDriver === "local") {
+  throw new Error("STORAGE_DRIVER=local is not allowed in production; use s3 with a private bucket");
+}
 if (storageDriver === "s3" && (!process.env.S3_BUCKET || !process.env.S3_ACCESS_KEY_ID || !process.env.S3_SECRET_ACCESS_KEY)) {
   throw new Error("STORAGE_DRIVER=s3 requires S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY");
 }
@@ -98,6 +103,7 @@ export const env = {
   PAYMENT_MOCK_SECRET: process.env.PAYMENT_MOCK_SECRET || "",
   // true = lesson video/content require an active enrollment (paid access). false = everything published is open.
   // Lessons and tests need a purchased (active) course. Only an explicit "false" opens everything (demos).
+  ADMIN_2FA_REQUIRED: process.env.ADMIN_2FA_REQUIRED === "true",
   ENFORCE_ENROLLMENT: process.env.ENFORCE_ENROLLMENT !== "false",
   // Private media. Uploads are OFF by default: the project rule is that videos live on an external CDN.
   MEDIA_UPLOAD_ENABLED: process.env.MEDIA_UPLOAD_ENABLED === "true",

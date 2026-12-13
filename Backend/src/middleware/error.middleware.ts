@@ -16,8 +16,8 @@ export const errorMiddleware = (
   const lang = getUserLanguage(req.headers['accept-language']);
   
   if (err instanceof ZodError) {
-    const errors = err.errors.map((e) => ({
-      path: e.path.join("."),
+    const errors = err.issues.map((e) => ({
+      path: e.path.map(String).join("."),
       message: e.message,
     }));
     error(res, t('error.validation_failed', lang), 422, errors);
@@ -25,7 +25,7 @@ export const errorMiddleware = (
   }
 
   if (err instanceof HttpError) {
-    const message = err.translationKey ? t(err.translationKey as any, lang) : err.message;
+    const message = err.translationKey ? t(err.translationKey as Parameters<typeof t>[0], lang) : err.message;
     error(res, message, err.status, err.details ?? []);
     return;
   }

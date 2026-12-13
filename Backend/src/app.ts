@@ -33,6 +33,7 @@ import { authMiddleware } from "./middleware/auth.middleware";
 import { questionHlsRoutes } from "./routes/questionHls.routes";
 import { redactUrl } from "./utils/redact";
 import { asyncHandler } from "./middleware/asyncHandler";
+import { requireAdminTwoFactor } from "./middleware/twoFactor.middleware";
 import { i18nMiddleware } from "./lib/i18n";
 import { metricsMiddleware, renderMetrics } from "./lib/monitoring";
 import { redisStatus } from "./lib/redis";
@@ -221,30 +222,7 @@ app.use(
     immutable: false,
   })
 );
-app.use(
-  "/api/content/videos",
-  asyncHandler(authMiddleware),
-  (req, res, next) => {
-    if (!/^\/\d+_\d+\.mp4$/.test(req.path)) {
-      res.sendStatus(404);
-      return;
-    }
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.removeHeader("Access-Control-Allow-Credentials");
-    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-    res.setHeader("Cache-Control", "private, no-store");
-    if (req.method === "OPTIONS") {
-      res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-      res.sendStatus(204);
-      return;
-    }
-    next();
-  },
-  express.static(path.join(contentRoot, "videos"), {
-    index: false,
-    maxAge: 0,
-  })
-);
+// Question videos are served only as encrypted HLS through /api/content/hls; there is no plain MP4 route.
 app.use("/api/content/hls", questionHlsRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api", userRoutes);
@@ -264,6 +242,8 @@ app.use("/api", studentTeachingRoutes);
 app.use("/api", questionRoutes);
 app.use("/api", staffRoutes);
 app.use("/api/video", videoProgressRoutes);
+// Admin panel roles must have 2FA when ADMIN_2FA_REQUIRED=true; the routers below still run their own auth.
+app.use("/api/admin", asyncHandler(authMiddleware), requireAdminTwoFactor);
 app.use("/api/admin/catalog", adminCatalogRoutes);
 app.use("/api/admin/categories", adminCategoryRoutes);
 app.use("/api/admin/audit", auditRoutes);

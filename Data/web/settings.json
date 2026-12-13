@@ -1,8 +1,6 @@
 {
   "telegram": "@The_abdullayev",
   "videoBase": "/api/content/videos/",
-  "videoFallbackBase": "https://media.githubusercontent.com/media/TheAbdullayevDev/videos/main/videos/",
-  "videoFallbackExt": ".mov",
   "localVideoIds": [
     "1_1",
     "1_2",

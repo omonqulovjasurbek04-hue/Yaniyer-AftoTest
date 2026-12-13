@@ -29,10 +29,10 @@ describe("HLS storage keys and ladder", () => {
     expect(hlsContentType("360p/key.bin")).toBe("application/octet-stream");
   });
 
-  it("never upscales: a 1280px source gets the full ladder, a 480p source stops at 480p", async () => {
+  it("never upscales: a 1080p source gets the full ladder, a 480p source stops at 480p", async () => {
     // Imported here: lib/media/hls reads config/env, which must see the env set below for the integration tests.
     const { renditionsFor } = await import("../src/lib/media/hls");
-    expect(renditionsFor(1280).map((r) => r.height)).toEqual([1280, 720, 480, 360]);
+    expect(renditionsFor(1080).map((r) => r.height)).toEqual([1080, 720, 480, 360]);
     expect(renditionsFor(480).map((r) => r.height)).toEqual([480, 360]);
     expect(renditionsFor(240).map((r) => r.height)).toEqual([360]);
   });

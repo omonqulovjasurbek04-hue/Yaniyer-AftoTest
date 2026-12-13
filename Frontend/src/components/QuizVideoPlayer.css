@@ -1,0 +1,48 @@
+.videojs-shell { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 180px; overflow: hidden; background: #000; }
+.cvp { position: relative; width: 100%; height: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: #000; box-shadow: 0 12px 40px #0008; user-select: none; }
+.cvp-media, .cvp-media .video-js, .cvp-media video { width: 100% !important; height: 100% !important; }
+.cvp-media video { display: block; object-fit: cover; }
+.cvp-media .vjs-control-bar, .cvp-media .vjs-big-play-button { display: none !important; }
+.cvp-surface { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; background: transparent; border: 0; cursor: pointer; }
+.cvp-loading, .cvp-error { position: absolute; top: 18px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 8px; transform: translateX(-50%); padding: 8px 12px; border-radius: 8px; background: #141414de; color: #fff; font-size: 13px; white-space: nowrap; }
+.cvp-spinner { width: 16px; height: 16px; border: 2px solid #ffffff66; border-top-color: #e61919; border-radius: 50%; animation: cvp-spin .8s linear infinite; }
+@keyframes cvp-spin { to { transform: rotate(360deg); } }
+.cvp-error button { padding: 4px 8px; border-radius: 5px; background: #e61919; color: #fff; font-weight: 700; }
+.cvp-seek-hint { position: absolute; top: 50%; left: 50%; z-index: 3; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 999px; background: #141414cc; color: #fff; font-size: 14px; font-weight: 700; pointer-events: none; }
+.cvp-opening { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; }
+.cvp-glow { width: min(60%, 320px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(229,193,88,.55) 0%, rgba(229,193,88,.22) 34%, rgba(229,193,88,0) 68%); filter: blur(8px); animation: cvp-glow-pulse 3.2s ease-in-out infinite; }
+@keyframes cvp-glow-pulse { 0%, 100% { opacity: .75; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+.cvp-center-play { position: absolute; top: 50%; left: 50%; z-index: 3; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; width: 82px; height: 82px; border: 0; border-radius: 18px; background: #ffffffbf; cursor: pointer; pointer-events: auto; transition: transform .18s, background .18s; animation: cvp-play-in .28s ease-out both; }
+.cvp-center-play:hover { background: #ffffffe6; transform: translate(-50%, -50%) scale(1.06); }
+.cvp-center-play svg { width: 38px; height: 38px; color: #f00000; margin-left: 4px; }
+@keyframes cvp-play-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.82); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.cvp-controls { position: absolute; bottom: 0; left: 0; right: 0; z-index: 4; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px; background: linear-gradient(to top, #000d, transparent); transition: opacity .28s ease, transform .28s ease; }
+.cvp-idle .cvp-controls { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.cvp-idle .cvp-surface { cursor: none; }
+.cvp-button { display: flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 34px; padding: 2px; border: 0; background: none; color: #fff; cursor: pointer; opacity: .95; transition: opacity .15s, transform .15s; }
+.cvp-button:hover { opacity: 1; transform: scale(1.08); }
+.cvp-button svg { width: 27px; height: 27px; flex: none; }
+.cvp-time { flex: none; min-width: 38px; padding: 2px 0; border: 0; background: none; color: #fff; text-align: left; font-size: 14px; font-weight: 700; letter-spacing: .3px; cursor: pointer; }
+.cvp-progress { position: relative; flex: 1; min-width: 24px; height: 9px; border-radius: 999px; background: #82828273; }
+.cvp-progress-buffer, .cvp-progress-filled { position: absolute; top: 0; left: 0; height: 100%; pointer-events: none; }
+.cvp-progress-buffer { width: var(--buffered); border-radius: 999px; background: #d2d2d2bf; }
+.cvp-progress-filled { width: var(--played); border-radius: 999px; background: #e61919; }
+.cvp-progress input { position: absolute; inset: -12px 0; width: 100%; height: 33px; margin: 0; opacity: 0; cursor: pointer; }
+.cvp-progress input:disabled { cursor: default; }
+.cvp-right { display: flex; flex: none; align-items: center; gap: 10px; }
+.cvp-volume { position: relative; display: flex; align-items: center; }
+.cvp-volume input { position: absolute; right: 50%; bottom: 38px; width: 90px; height: 26px; margin: 0; padding: 0 8px; transform: translateX(50%) rotate(-90deg) translateX(35px); transform-origin: center; background: #1c1c1cf2; border-radius: 8px; accent-color: #e61919; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.cvp-volume:hover input, .cvp-volume:focus-within input { opacity: 1; pointer-events: auto; }
+.cvp-settings { position: absolute; right: 46px; bottom: 54px; z-index: 5; display: flex; flex-direction: column; min-width: 190px; padding: 6px 0; border: 1px solid #ffffff26; border-radius: 8px; background: #141414f2; box-shadow: 0 8px 24px #0009; color: #fff; }
+.cvp-settings label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 7px 14px; font-size: 13px; }
+.cvp-settings label:hover { background: #ffffff1f; }
+.cvp-settings select { max-width: 100px; border: 0; background: transparent; color: #ff3b3b; font-size: 13px; font-weight: 700; text-align: right; cursor: pointer; }
+.cvp-settings select option { background: #141414; color: #fff; }
+.cvp-settings select:disabled { opacity: .6; cursor: default; }
+.cvp button:focus-visible, .cvp input:focus-visible, .cvp select:focus-visible { outline: 2px solid #ffe100; outline-offset: 2px; }
+.cvp:fullscreen { width: 100%; height: 100%; border-radius: 0; }
+.cvp:fullscreen .cvp-media { height: 100%; }
+@media (max-width: 520px) { .cvp-controls { gap: 7px; padding: 0 8px; } .cvp-right { gap: 5px; } .cvp-button { width: 27px; } .cvp-button svg { width: 23px; height: 23px; } .cvp-time { font-size: 12px; } .cvp-center-play { width: 68px; height: 68px; } .cvp-center-play svg { width: 34px; height: 34px; } }
+.cvp-watermark { position: absolute; z-index: 2; padding: 2px 6px; color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .04em; opacity: .28; text-shadow: 0 1px 2px #000; pointer-events: none; user-select: none; transition: left 1.2s ease, top 1.2s ease; }
+.cvp { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cvp video { -webkit-user-drag: none; }

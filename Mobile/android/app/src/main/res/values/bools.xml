@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FLAG_SECURE: blocks screenshots, screen recording and the recent-apps thumbnail. A deterrent only
+         (a camera or a rooted/emulated device still captures the screen). Debug builds turn it off. -->
+    <bool name="secure_screen">true</bool>
+</resources>

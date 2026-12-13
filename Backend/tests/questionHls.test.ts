@@ -40,6 +40,13 @@ describe("question HLS guards", () => {
     expect(key.equals(deriveQuestionHlsKey("t".repeat(32), "1_1"))).toBe(false);
     expect(questionHlsSecret().length).toBeGreaterThan(0);
   });
+
+  it("provides an automatic Data/videos watcher that never prints the secret", () => {
+    const watcher = fs.readFileSync(path.resolve(__dirname, "../scripts/watchQuestionHls.py"), "utf8");
+    expect(watcher).toContain("QUESTION_HLS_SECRET");
+    expect(watcher).toContain("--only");
+    expect(watcher).not.toContain("print(os.environ");
+  });
 });
 
 /** Real packaging with the installed ffmpeg; skipped where the binary is missing. */
@@ -60,6 +67,7 @@ describe.skipIf(!available)("question HLS AES-128 packaging", () => {
     const secret = "q".repeat(32);
     const info = await packageQuestionHls(input, out, "1_1", secret);
     expect(info.renditions.length).toBeGreaterThan(0);
+    expect(info.renditions).toEqual([1080, 720, 480, 360]);
 
     expect(fs.existsSync(path.join(out, "key.bin"))).toBe(false);
     for (const entry of fs.readdirSync(out, { withFileTypes: true })) {

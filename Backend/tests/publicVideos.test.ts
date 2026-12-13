@@ -39,6 +39,8 @@ beforeAll(async () => {
     return clipIds.map((id) => ({ id }));
   });
   vi.spyOn(prisma.user, "findUnique").mockResolvedValue({ id: testUserId, role: "STUDENT", isActive: true, tokenVersion: 0 } as never);
+  process.env.AVTOTEST_VIDEO_PACKAGE_ID = "pkg-video";
+  vi.spyOn(prisma.enrollment, "findMany").mockResolvedValue([{ status: "ACTIVE", startsAt: new Date(0), expiresAt: null }] as never);
   vi.spyOn(prisma.refreshToken, "findFirst").mockResolvedValue({ id: "session-1" } as never);
   auth = { Authorization: `Bearer ${generateToken({ userId: testUserId, role: "STUDENT", tv: 0, sid: "test-family" })}` };
   app = importedApp;
@@ -53,10 +55,10 @@ afterAll(async () => {
 });
 
 describe("question video delivery", () => {
-  it("uses an asset-scoped cookie and token-free URL for HLS and MP4", async () => {
+  it("uses an asset-scoped cookie and token-free URL for HLS", async () => {
     expect((await request(app).post("/api/content/hls/1_1/access")).status).toBe(401);
     const available = await request(app).get("/api/content/hls/availability").set(auth);
-    expect(available.body.ids).toEqual(["1_1", "1_2"]);
+    expect(available.body.ids).toEqual(["1_1"]);
     const grant = await request(app).post("/api/content/hls/1_1/access").set(auth);
     expect(grant.status).toBe(200);
     expect(grant.body.qualities).toEqual([360]);
@@ -85,25 +87,15 @@ describe("question video delivery", () => {
     const multiQuality = await request(app).post("/api/content/hls/1_1/access").set(auth);
     expect(multiQuality.body.qualities).toEqual([360, 480]);
     expect((await request(app).get(multiQuality.body.url.replace("master.m3u8", "480p/index.m3u8")).set("Cookie", playbackCookie(multiQuality))).status).toBe(200);
+    const other = path.join(dataRoot, "hls", "1_2");
+    fs.mkdirSync(path.join(other, "360p"), { recursive: true });
+    fs.writeFileSync(path.join(other, "master.m3u8"), "#EXTM3U\n360p/index.m3u8\n");
+    fs.writeFileSync(path.join(other, "360p", "index.m3u8"), "#EXTM3U\nseg_000.ts\n");
     const otherGrant = await request(app).post("/api/content/hls/1_2/access").set(auth);
     expect((await request(app).get(grant.body.url).set("Cookie", playbackCookie(otherGrant))).status).toBe(403);
-    const mp4Grant = await request(app).post("/api/content/hls/1_2/access").set(auth);
-    expect(mp4Grant.body.type).toBe("mp4");
-    expect(mp4Grant.body.qualities).toEqual([]);
-    expect(mp4Grant.body.url).toBe("/api/content/hls/session/mp4/1_2");
-    expect(mp4Grant.headers["set-cookie"][0]).toContain("Path=/api/content/hls/session/mp4/1_2");
-    expect((await request(app).get(mp4Grant.body.url)).status).toBe(403);
-    const mp4 = await request(app).get(mp4Grant.body.url).set("Cookie", playbackCookie(mp4Grant)).set("Range", "bytes=2-5");
-    expect(mp4.status).toBe(206);
-    expect(mp4.headers["content-range"]).toBe(`bytes 2-5/${videoBytes.length}`);
-    expect(mp4.headers["cache-control"]).toBe("private, no-store");
-    expect(mp4.headers["cross-origin-resource-policy"]).toBe("same-origin");
-    expect((await request(app).get(mp4Grant.body.url.replace(/mp4\/[^/]+/, "mp4/invalid"))).status).toBe(404);
-    expect((await request(app).get(mp4Grant.body.url).set("Cookie", cookie)).status).toBe(403);
-  });
-  it("requires a valid account before serving a clip", async () => {
-    expect((await request(app).get("/api/content/videos/1_1.mp4")).status).toBe(401);
-    expect((await request(app).get("/api/content/videos/1_1.mp4").set("Authorization", "Bearer forged.token")).status).toBe(401);
+    // A clip with only a plain MP4 (no HLS package) is never granted.
+    fs.writeFileSync(path.join(videoDir, "1_4.mp4"), videoBytes);
+    expect((await request(app).post("/api/content/hls/1_4/access").set(auth)).status).toBe(404);
   });
 
   it("serves the AES key only for an encrypted playlist with a matching playback proof", async () => {
@@ -137,25 +129,9 @@ describe("question video delivery", () => {
     expect((await request(app).get(url).set("Cookie", `${playbackCookie(grant)}x`)).status).toBe(403);
   });
 
-  it("serves MP4 ranges with public CORS headers", async () => {
-    const response = await request(app)
-      .get("/api/content/videos/1_1.mp4")
-      .set(auth)
-      .set("Origin", "https://mobile.example")
-      .set("Range", "bytes=2-5")
-      .buffer(true)
-      .parse((stream, callback) => {
-        const chunks: Buffer[] = [];
-        stream.on("data", (chunk: Buffer) => chunks.push(chunk));
-        stream.on("end", () => callback(null, Buffer.concat(chunks)));
-      });
-
-    expect(response.status).toBe(206);
-    expect(response.headers["content-type"]).toMatch(/^video\/mp4/);
-    expect(response.headers["content-range"]).toBe(`bytes 2-5/${videoBytes.length}`);
-    expect(response.headers["access-control-allow-origin"]).toBe("*");
-    expect(response.headers["cross-origin-resource-policy"]).toBe("cross-origin");
-    expect(response.body.toString()).toBe("2345");
+  it("has no plain MP4 route for question videos, signed in or not", async () => {
+    expect((await request(app).get("/api/content/videos/1_1.mp4")).status).toBe(404);
+    expect((await request(app).get("/api/content/videos/1_1.mp4").set(auth).set("Range", "bytes=0-5")).status).toBe(404);
   });
 
   it("does not expose non-MP4 or nested paths", async () => {

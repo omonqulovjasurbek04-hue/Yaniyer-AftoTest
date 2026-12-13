@@ -18,8 +18,6 @@ function apply(data) {
       && Number.isInteger(p.days) && p.days > 0 && Number.isFinite(p.price) && p.price >= 0
       && typeof p.video === 'boolean')) return false;
   for (const key of ['telegram', 'videoBase', 'videoExt', 'unavailableVideos', 'freeTickets', 'freeVideoTickets', 'plans']) APP[key] = data[key];
-  APP.videoFallbackBase = data.videoFallbackBase || data.videoBase;
-  APP.videoFallbackExt = data.videoFallbackExt || data.videoExt;
   APP.imageBase = data.imageBase || '';
   APP.localVideoIds = data.localVideoIds || [];
   return true;

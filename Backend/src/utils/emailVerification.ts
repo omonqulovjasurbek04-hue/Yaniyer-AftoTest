@@ -45,7 +45,7 @@ export type VerifiedOperation = typeof VERIFIED_EMAIL_REQUIRED_FOR[number];
 /**
  * Middleware-style check for specific operations.
  */
-export const requireVerifiedEmailFor = (operation: VerifiedOperation) => {
+export const requireVerifiedEmailFor = (_operation: VerifiedOperation) => {
   return (user: User): void => {
     requireVerifiedEmail(user);
   };

@@ -16,7 +16,7 @@ export interface Rendition {
 
 /** Highest first. Only renditions not taller than the original are produced (no upscaling). */
 export const LADDER: Rendition[] = [
-  { height: 1280, videoKbps: 6500 },
+  { height: 1080, videoKbps: 5000 },
   { height: 720, videoKbps: 2800 },
   { height: 480, videoKbps: 1400 },
   { height: 360, videoKbps: 800 },
@@ -71,11 +71,16 @@ const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
  * One ffmpeg pass encodes every rendition; keyframes every SEGMENT_SECONDS keep the segments aligned,
  * which is what lets the player switch quality at any segment boundary.
  */
-export const transcodeToHls = async (input: string, outDir: string, keyInfoPath?: string): Promise<ProbeResult & { renditions: number[] }> => {
+export const transcodeToHls = async (
+  input: string,
+  outDir: string,
+  keyInfoPath?: string,
+  ladderOverride?: Rendition[],
+): Promise<ProbeResult & { renditions: number[] }> => {
   const info = await probe(input);
   // ffmpeg writes the paths it is given into master.m3u8; Windows backslashes would end up in the URLs.
   const out = outDir.split(path.sep).join("/");
-  const ladder = renditionsFor(info.height);
+  const ladder = ladderOverride ?? renditionsFor(info.height);
   for (const r of ladder) await fsp.mkdir(path.join(outDir, `${r.height}p`), { recursive: true });
 
   const split = `[0:v]split=${ladder.length}${ladder.map((_, i) => `[s${i}]`).join("")}`;

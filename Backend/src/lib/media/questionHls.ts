@@ -4,7 +4,7 @@ import os from "os";
 import path from "path";
 import { env } from "../../config/env";
 import { deriveHlsKey } from "./signing";
-import { transcodeToHls } from "./hls";
+import { LADDER, transcodeToHls } from "./hls";
 
 /** Question clips are named 1_1 … 1_20 by the client; anything else is rejected before touching disk. */
 export const QUESTION_HLS_ID_RE = /^1_(?:[1-9]|1\d|20)$/;
@@ -43,7 +43,7 @@ export const packageQuestionHls = async (
   await fsp.writeFile(keyFile, deriveQuestionHlsKey(secret, id), { mode: 0o600 });
   await fsp.writeFile(keyInfo, `key.bin\n${keyFile}\n`, { mode: 0o600 });
   try {
-    return await transcodeToHls(input, outDir, keyInfo);
+    return await transcodeToHls(input, outDir, keyInfo, LADDER);
   } finally {
     await fsp.rm(work, { recursive: true, force: true });
   }

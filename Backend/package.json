@@ -19,6 +19,7 @@
     "create-superadmin": "tsx src/scripts/createSuperadmin.ts",
     "media:import": "tsx src/scripts/importLessonVideo.ts",
     "media:encrypt-questions": "tsx src/scripts/encryptQuestionHls.ts",
+    "media:watch-questions": "python scripts/watchQuestionHls.py",
     "media:sync-r2": "tsx src/scripts/syncImagesToR2.ts",
     "test": "vitest run",
     "prisma:deploy": "prisma migrate deploy"
@@ -52,7 +53,7 @@
     "nodemailer": "^10.1.1",
     "sanitize-html": "^2.18.1",
     "sharp": "^0.35.6",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

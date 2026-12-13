@@ -1,0 +1,6 @@
+# AAi.md is a tutorial document; these three lines use the Uzbek placeholder "siznin..." ("your ...") as a sample secret.
+0ba919c0ed383c8cb39f77bab7f008995e1d03f8:AAi.md:generic-api-key:5726
+0ba919c0ed383c8cb39f77bab7f008995e1d03f8:AAi.md:generic-api-key:5843
+0ba919c0ed383c8cb39f77bab7f008995e1d03f8:AAi.md:generic-api-key:6001
+# Ai.md line 547 is plain prose, a generic-api-key false positive.
+0ba919c0ed383c8cb39f77bab7f008995e1d03f8:Ai.md:generic-api-key:547

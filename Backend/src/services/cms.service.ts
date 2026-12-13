@@ -130,7 +130,7 @@ export const getPublicSettings = async (lang: Language = BASE_LANGUAGE) => {
 export const submitContact = async (input: { name: string; contact: string; message: string; website?: string }) => {
   // Bots fill the hidden field; answer "ok" without storing so they learn nothing.
   if (input.website) return { received: true };
-  const saved = await prisma.contactMessage.create({
+  await prisma.contactMessage.create({
     data: { name: toPlainText(input.name), contact: toPlainText(input.contact), message: toPlainText(input.message) },
   });
   return { received: true };

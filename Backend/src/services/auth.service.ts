@@ -4,7 +4,7 @@ import { prisma } from "../config/database";
 import { env } from "../config/env";
 import { hashPassword, comparePassword } from "../utils/password";
 import { generateTwoFactorChallenge } from "../utils/jwt";
-import { conflict, notFound, unauthorized, badRequest, forbidden, HttpError } from "../utils/errors";
+import { conflict, notFound, badRequest, forbidden } from "../utils/errors";
 import { authErrors } from "./i18nErrors.service";
 import { sendMail } from "./mail.service";
 import { revokeAllSessions, startSession, Session, type ClientInfo } from "./session.service";
@@ -280,7 +280,7 @@ export default {
 /**
  * Unlinking must leave the user a way back in: a password, or the other linked sign-in method.
  */
-export const unlinkSignIn = async (userId: string, method: "google") => {
+export const unlinkSignIn = async (userId: string, _method: "google") => {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw notFound("User not found");
   if (!user.passwordHash) throw conflict("Set a password before unlinking your only sign-in method");
