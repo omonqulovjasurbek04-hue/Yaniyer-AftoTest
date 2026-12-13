@@ -1,0 +1,11 @@
+# Extends the default gitleaks rules.
+[extend]
+useDefault = true
+
+# AAi.md is a tutorial/notes document whose code samples use the Uzbek placeholder "siznin..." ("your ...")
+# as a fake SECRET_KEY. Only that placeholder in that file is ignored; real-looking secrets are still reported.
+[[allowlists]]
+description = "Placeholder SECRET_KEY samples in AAi.md"
+condition = "AND"
+paths = ['''^AAi\.md$''']
+regexes = ['''siznin''']
