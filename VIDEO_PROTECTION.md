@@ -83,6 +83,32 @@ Muhim: mobil ilova hozir videosiz oflayn ilova, savollar `www/data/questions.js`
 
 Eslatma: `Mobile/android` release `minifyEnabled false`; `Data/Yangiyer-Avtotest/Mobile` — eski nusxa, tegilmadi.
 
+## 4-BOSQICH: DRM TAYYORGARLIGI
+
+| Vazifa | Holat | Fayl | Test | Izoh |
+|---|---|---|---|---|
+| 4.1 Backend DRM-adapter interfeysi | bajarildi, default o'chiq | `Backend/src/lib/media/drm.ts` | `tests/drm.test.ts` (3) | `DrmProvider`, `noDrm`, `registerDrmProvider`, `VIDEO_DRM_PROVIDER` (default `none`; noma'lum nom ham `none`). Hech bir vendor ulanmagan, `/access` va player yo'liga hali ulanmagan. |
+| 4.1 Frontend DRM-adapter | bajarildi, default o'chiq | `Frontend/src/lib/drmAdapter.js` | yo'q | `registerDrmAdapter`, `drmOptions(playback)`; player'ga ulanmagan, shuning uchun hozirgi ijroga ta'sir qilmaydi. |
+| 4.2 Multi-DRM taqqoslama | taklif | quyida | — | **Narxlar tasdiqlanmagan**: ommaviy narxni tekshirmadim; aniq narx taklif so'rovi orqali. Tanlov sizniki. |
+| 4.3 SD/HD siyosati | taklif, default o'chiq | quyida | — | Kod yozilmagan. |
+
+### 4.2 Multi-DRM xizmatlari (men tanlamayman; ma'lumot hozirgi bilimimga asoslangan, qaror oldidan rasmiy sahifalardan tekshiring)
+
+| Xizmat | Narx modeli (taxminiy) | Integratsiya | HLS/CMAF | O'zbekiston CDN tezligi |
+|---|---|---|---|---|
+| EZDRM | Oylik reja + hajm bo'yicha, kichik loyihaga mos deb tanilgan | O'rta: litsenziya serveri + token, paketlash o'zingizda (Shaka Packager/FFmpeg) | CENC (CMAF) va FairPlay | Xizmatning o'zida CDN yo'q; CDN'ni o'zingiz tanlaysiz |
+| PallyCon (INKA) | Hajm bo'yicha, Osiyoda keng | O'rta: SDK + paketlash servisi bor | HLS (FairPlay) va DASH | Osiyo CDN hamkorlari; O'zbekiston uchun o'lchanmagan |
+| castLabs DRMtoday | Odatda enterprise (taklif asosida) | O'rta-yuqori | Barcha tizimlar | Alohida CDN |
+| BuyDRM KeyOS | Hajm bo'yicha, taklif asosida | O'rta | Barcha tizimlar | Alohida CDN |
+| VdoCipher / boshqa "hosting + DRM" | Videolar soni/trafik bo'yicha, hamma narsa bitta joyda | Past: tayyor player, lekin video ularning platformasida (vendor lock-in; sizning HLS/watermark/grant tizimingiz chetlab o'tiladi) | O'zlarida | O'zlarining CDN'i |
+
+Tavsiya yo'nalishi (qaror emas): savol videolari qisqa va Bilet 1 bepul, shuning uchun DRM hozir shart emas; kerak bo'lsa "litsenziya serveri + sizning HLS'ingiz" modeli (EZDRM/PallyCon turi) mavjud kodga eng yaxshi mos keladi, chunki `drm.ts` adapteri shunga mo'ljallangan. O'zbekistonda CDN tezligini faqat real o'lchov (masalan, Cloudflare va boshqa CDN'dan sinov klipini yuklash) ko'rsatadi: **TEKSHIRILMADI**.
+
+Qaror uchun savollar: DRM'ni qaysi kontentga qo'llaymiz (faqat pullik)? Safari/iOS (FairPlay) kerakmi? Oylik byudjet?
+
+### 4.3 Sifat cheklovi (taklif, default o'chiq)
+DRM bor qurilmada (Widevine L1/FairPlay) 720p–1080p, DRM yo'q yoki zaif (L3, emulyator, brauzer) qurilmada faqat 360p–480p (SD). Mijoz DRM darajasini yashira oladi, shuning uchun qaror serverda: litsenziya serveri qaytargan xavfsizlik darajasiga qarab. `availableQualities()` (`questionHls.routes.ts`) va `master.m3u8` filtri orqali amalga oshadi. DRM tanlanmaguncha amalga oshirib bo'lmaydi, shuning uchun yozilmadi.
+
 ## QOLDIQ XAVFLAR
 - Ekran yozish va kamera bilan olish to'xtatilmaydi (web'da DRM yo'q).
 - Ruxsati bor foydalanuvchi grant amal qilayotganda kalit va segmentlarni saqlab, `ffmpeg` bilan yig'ishi mumkin (AES-128 HLS cheklovi).
