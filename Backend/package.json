@@ -19,6 +19,7 @@
     "create-superadmin": "tsx src/scripts/createSuperadmin.ts",
     "media:import": "tsx src/scripts/importLessonVideo.ts",
     "media:encrypt-questions": "tsx src/scripts/encryptQuestionHls.ts",
+    "media:sync-questions": "tsx src/scripts/syncQuestionHls.ts",
     "media:watch-questions": "python scripts/watchQuestionHls.py",
     "media:sync-r2": "tsx src/scripts/syncImagesToR2.ts",
     "test": "vitest run",

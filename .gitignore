@@ -82,3 +82,7 @@ tmp/
 temp/
 *.tmp
 *.bak
+
+# Encrypted HLS output and temporary downloads stay outside Git.
+Data/hls/
+.downloads/
