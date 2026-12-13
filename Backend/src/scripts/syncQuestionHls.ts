@@ -1,7 +1,6 @@
 /** Upload encrypted question HLS to the private S3 bucket. No AES key is uploaded. */
 import "dotenv/config";
 import crypto from "crypto";
-import fs from "fs";
 import fsp from "fs/promises";
 import path from "path";
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -56,6 +55,7 @@ async function main() {
   const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY;
   if (!bucket || !accessKeyId || !secretAccessKey) throw new Error("S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required");
   const client = new S3Client({
+    maxAttempts: 5,
     region: process.env.S3_REGION || "auto",
     endpoint: process.env.S3_ENDPOINT || undefined,
     forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
@@ -76,8 +76,10 @@ async function main() {
         if (e.name !== "NotFound" && e.name !== "NoSuchKey" && e.$metadata?.httpStatusCode !== 404) throw error;
       }
       if (Number(head?.ContentLength) === item.size) { skipped++; continue; }
+      // Segments are at most a few MiB. A Buffer lets the S3 client replay a
+      // request after a transient Neon/network error; a file stream cannot.
       await client.send(new PutObjectCommand({
-        Bucket: bucket, Key: item.key, Body: fs.createReadStream(item.filePath),
+        Bucket: bucket, Key: item.key, Body: await fsp.readFile(item.filePath),
         ContentLength: item.size, ContentType: type(item.file), CacheControl: "private, no-store",
       }));
       done++;
