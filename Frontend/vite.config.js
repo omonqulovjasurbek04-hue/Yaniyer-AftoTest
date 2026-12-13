@@ -20,7 +20,7 @@ export default defineConfig({
   },
   build: {
     sourcemap: false,
-    rollupOptions: { output: { manualChunks: { questions: ['../Data/web/questions.json'] } } },
+    rollupOptions: { output: { manualChunks: id => (id.replace(/\\/g, '/').endsWith('/Data/web/questions.json') ? 'questions' : undefined) } },
   },
   base: '/',
 });
