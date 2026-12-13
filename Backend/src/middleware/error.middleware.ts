@@ -16,8 +16,8 @@ export const errorMiddleware = (
   const lang = getUserLanguage(req.headers['accept-language']);
   
   if (err instanceof ZodError) {
-    const errors = err.errors.map((e) => ({
-      path: e.path.join("."),
+    const errors = err.issues.map((e) => ({
+      path: e.path.map(String).join("."),
       message: e.message,
     }));
     error(res, t('error.validation_failed', lang), 422, errors);
