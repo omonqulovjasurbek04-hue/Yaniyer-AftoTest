@@ -23,45 +23,69 @@
     .\deploy\upload-hls.ps1 -Upload    # upload
 #>
 [CmdletBinding()]
-param([switch]$Upload)
+param([switch]$Upload, [switch]$NoPause)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $root "Backend"
+$log = Join-Path $PSScriptRoot "upload-hls.log"
 
-$required = @("S3_BUCKET", "S3_ENDPOINT", "S3_REGION", "S3_FORCE_PATH_STYLE")
-if ($Upload) { $required += @("S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY") }
-$missing = $required | Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
-if (-not $env:MEDIA_SIGNING_SECRET -and -not $env:QUESTION_HLS_SECRET) {
-  $missing += "MEDIA_SIGNING_SECRET (or QUESTION_HLS_SECRET)"
-}
-if ($missing) {
-  Write-Host "Missing environment variables (names only): $($missing -join ', ')" -ForegroundColor Red
-  exit 1
-}
-if ($env:S3_FORCE_PATH_STYLE -ne "true") {
-  Write-Host "Warning: S3_FORCE_PATH_STYLE is not 'true'. Neon storage uses path-style addressing." -ForegroundColor Yellow
+function Finish([int]$code) {
+  # Keep the window open so the result can be read (e.g. when started by double-click).
+  if (-not $NoPause) { Read-Host "Press Enter to close" | Out-Null }
+  exit $code
 }
 
-if (-not (Test-Path (Join-Path $root "Data\hls"))) {
-  Write-Host "Data\hls not found in $root" -ForegroundColor Red
-  exit 1
+# Ask (in this window only) for anything not already in the environment.
+# Secrets are typed hidden and kept only in this process; they are never printed or logged.
+function Need([string]$name, [bool]$secret, [string]$default = "") {
+  if ([Environment]::GetEnvironmentVariable($name)) { return }
+  if ($secret) {
+    $sec = Read-Host "$name (hidden)" -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+    try { $val = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+  } else {
+    $val = Read-Host "$name$(if ($default) { " [$default]" })"
+    if (-not $val) { $val = $default }
+  }
+  if (-not $val) { Write-Host "$name is required." -ForegroundColor Red; Finish 1 }
+  [Environment]::SetEnvironmentVariable($name, $val, "Process")
 }
 
-Push-Location $backend
 try {
-  Write-Host "== Dry run: validating packages and AES secret ==" -ForegroundColor Cyan
-  npm run media:sync-questions -- --dry-run
-  if ($LASTEXITCODE -ne 0) { Write-Host "Dry run failed. Nothing was uploaded." -ForegroundColor Red; exit 1 }
+  Need "S3_BUCKET" $false "eavto-media"
+  Need "S3_ENDPOINT" $false
+  Need "S3_REGION" $false
+  Need "S3_FORCE_PATH_STYLE" $false "true"
+  if ($Upload) {
+    Need "S3_ACCESS_KEY_ID" $true
+    Need "S3_SECRET_ACCESS_KEY" $true
+  }
+  if (-not $env:MEDIA_SIGNING_SECRET -and -not $env:QUESTION_HLS_SECRET) { Need "MEDIA_SIGNING_SECRET" $true }
 
-  if (-not $Upload) {
-    Write-Host "Dry run OK. Re-run with -Upload to upload to bucket '$env:S3_BUCKET'." -ForegroundColor Green
-    return
+  if (-not (Test-Path (Join-Path $root "Data\hls"))) {
+    Write-Host "Data\hls not found in $root" -ForegroundColor Red; Finish 1
   }
 
-  Write-Host "== Uploading to bucket '$env:S3_BUCKET' ==" -ForegroundColor Cyan
-  npm run media:sync-questions
-  if ($LASTEXITCODE -ne 0) { Write-Host "Upload failed. It is safe to re-run; finished files are skipped." -ForegroundColor Red; exit 1 }
-  Write-Host "Done." -ForegroundColor Green
+  Push-Location $backend
+  try {
+    Write-Host "== Dry run: validating packages and AES secret ==" -ForegroundColor Cyan
+    npm run media:sync-questions -- --dry-run 2>&1 | Tee-Object -FilePath $log
+    if ($LASTEXITCODE -ne 0) { Write-Host "Dry run failed. Nothing was uploaded. Log: $log" -ForegroundColor Red; Finish 1 }
+    if (-not $Upload) {
+      Write-Host "Dry run OK. Re-run with -Upload to upload to bucket '$env:S3_BUCKET'." -ForegroundColor Green
+      Finish 0
+    }
+    Write-Host "== Uploading to bucket '$env:S3_BUCKET' ==" -ForegroundColor Cyan
+    npm run media:sync-questions 2>&1 | Tee-Object -FilePath $log -Append
+    if ($LASTEXITCODE -ne 0) { Write-Host "Upload failed. Safe to re-run; finished files are skipped. Log: $log" -ForegroundColor Red; Finish 1 }
+    Write-Host "Done." -ForegroundColor Green
+    Finish 0
+  }
+  finally { Pop-Location }
 }
-finally { Pop-Location }
+catch {
+  Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red
+  Finish 1
+}

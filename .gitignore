@@ -86,3 +86,4 @@ temp/
 # Encrypted HLS output and temporary downloads stay outside Git.
 Data/hls/
 .downloads/
+deploy/upload-hls.log
