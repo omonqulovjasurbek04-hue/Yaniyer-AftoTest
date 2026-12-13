@@ -10,6 +10,7 @@ import { QUESTION_HLS_ID_RE, deriveQuestionHlsKey, questionHlsSecret } from "../
 import { canWatchQuestionVideos } from "../services/access.service";
 import { hasActiveSession } from "../services/session.service";
 import { writeAudit } from "../services/audit.service";
+import { recordVideoFetch } from "../services/videoAnomaly.service";
 import { prisma } from "../config/database";
 import { videoAccessRateLimiter } from "../middleware/rateLimit.middleware";
 import { readCookie } from "../utils/cookies";
@@ -37,7 +38,7 @@ const SESSION_COOKIE = "eavto_qv2";
 const cookiePath = "/api/content/hls";
 const ttlSeconds = () => Math.max(300, Math.min(env.MEDIA_URL_TTL_SECONDS || 900, 900));
 
-type DenialReason = "cross_site" | "missing_cookie" | "bad_cookie" | "wrong_user" | "wrong_session" | "revoked";
+type DenialReason = "cross_site" | "missing_cookie" | "bad_cookie" | "wrong_user" | "wrong_session" | "revoked" | "suspicious";
 const lastDenied = new Map<string, number>();
 const logDenied = (req: Request, entry: { assetId: string; reason: DenialReason; userId?: string; sessionId?: string }) => {
   const key = `${entry.userId ?? "anon"}:${entry.sessionId ?? ""}:${entry.assetId}:${entry.reason}`;
@@ -205,6 +206,11 @@ questionHlsRoutes.get("/session/play/:id/:file(*)", asyncHandler(async (req, res
   const claims = sessionClaims(req, id);
   if (!claims) return res.sendStatus(403);
   const file = req.params.file;
+  const kind = isKeyFile(file) ? "key" : file.endsWith(".m3u8") ? "playlist" : "segment";
+  if (await recordVideoFetch({ userId: claims.userId, sessionId: claims.sessionId, assetId: `question:${id}`, ip: req.ip ?? "", file: kind })) {
+    logDenied(req, { assetId: `question:${id}`, reason: "suspicious", userId: claims.userId, sessionId: claims.sessionId });
+    return res.sendStatus(403);
+  }
   if (file.endsWith(".m3u8") || isKeyFile(file)) {
     if (!(await stillEntitled(claims, id))) {
       logDenied(req, { assetId: `question:${id}`, reason: "revoked", userId: claims.userId, sessionId: claims.sessionId });
