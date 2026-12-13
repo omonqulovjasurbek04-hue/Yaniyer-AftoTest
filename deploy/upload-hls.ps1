@@ -40,6 +40,9 @@ function Finish([int]$code) {
 # Secrets are typed hidden and kept only in this process; they are never printed or logged.
 function Need([string]$name, [bool]$secret, [string]$default = "") {
   if ([Environment]::GetEnvironmentVariable($name)) { return }
+  # Already defined in Backend/.env? (dotenv loads it inside the backend script; the value is not read here.)
+  $envFile = Join-Path $backend ".env"
+  if ((Test-Path $envFile) -and (Select-String -Path $envFile -Pattern "^\s*$name\s*=\s*\S" -Quiet)) { return }
   if ($secret) {
     $sec = Read-Host "$name (hidden)" -AsSecureString
     $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
@@ -62,7 +65,11 @@ try {
     Need "S3_ACCESS_KEY_ID" $true
     Need "S3_SECRET_ACCESS_KEY" $true
   }
-  if (-not $env:MEDIA_SIGNING_SECRET -and -not $env:QUESTION_HLS_SECRET) { Need "MEDIA_SIGNING_SECRET" $true }
+  if (-not $env:MEDIA_SIGNING_SECRET -and -not $env:QUESTION_HLS_SECRET) {
+    $envFile = Join-Path $backend ".env"
+    $inFile = (Test-Path $envFile) -and (Select-String -Path $envFile -Pattern "^\s*(MEDIA_SIGNING_SECRET|QUESTION_HLS_SECRET)\s*=\s*\S" -Quiet)
+    if (-not $inFile) { Need "MEDIA_SIGNING_SECRET" $true }
+  }
 
   if (-not (Test-Path (Join-Path $root "Data\hls"))) {
     Write-Host "Data\hls not found in $root" -ForegroundColor Red; Finish 1
