@@ -7,7 +7,7 @@ import { env } from "../../config/env";
 import { hlsFile } from "./keys";
 import { QUESTION_HLS_ID_RE } from "./questionHls";
 
-const root = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "hls");
+const root = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../../Data"), "hls");
 let client: S3Client | undefined;
 const s3 = () => client ??= new S3Client({
   region: env.S3_REGION,

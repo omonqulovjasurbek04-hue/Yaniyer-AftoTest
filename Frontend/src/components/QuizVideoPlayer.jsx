@@ -117,6 +117,7 @@ export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError,
   const [playbackError, setPlaybackError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const [seekHint, setSeekHint] = useState('');
+  const [seekTick, setSeekTick] = useState(0);
   const [uiVisible, setUiVisible] = useState(true);
   const hideTimerRef = useRef(0);
   const seekHintTimerRef = useRef(0);
@@ -284,6 +285,7 @@ export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError,
     if (!player || !Number.isFinite(length) || length <= 0) return;
     player.currentTime(Math.max(0, Math.min(length, (player.currentTime() || 0) + seconds)));
     setSeekHint(seconds > 0 ? '+10 soniya' : '−10 soniya');
+    setSeekTick(tick => tick + 1);
     window.clearTimeout(seekHintTimerRef.current);
     seekHintTimerRef.current = window.setTimeout(() => setSeekHint(''), 900);
     showControls();
@@ -332,21 +334,30 @@ export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError,
       <button type="button" className="cvp-surface" onClick={togglePlay} onDoubleClick={handleSurfaceDoubleClick} aria-label={playing ? 'Videoni to‘xtatish' : 'Videoni ijro etish'} title="Ikki marta bosish: 10 soniya o‘tkazish yoki to‘liq ekran" />
       {loading && !playbackError && <div className="cvp-loading" role="status"><span className="cvp-spinner" />Video yuklanmoqda…</div>}
       {playbackError && <div className="cvp-error" role="alert"><span>Video ochilmadi</span><button type="button" onClick={() => setRetryKey(key => key + 1)}>Qayta urinish</button></div>}
-      {seekHint && <div className="cvp-seek-hint" aria-live="polite">{seekHint}</div>}
+      {seekHint && <div key={seekHint + seekTick} className={`cvp-seek-hint ${seekHint.startsWith('+') ? 'is-fwd' : 'is-back'}`} aria-live="polite">{seekHint}</div>}
       {!playing && (
-        <div className="cvp-opening" aria-hidden="true">
+        <div className={`cvp-opening ${seekHint ? 'is-seeking' : ''}`} aria-hidden="true">
           <span className="cvp-glow" />
           {playback && <button type="button" className="cvp-center-play" onClick={togglePlay} aria-label="Videoni ijro etish"><Icon name="play" /></button>}
         </div>
       )}
       {settingsOpen && playback && <div className="cvp-settings" role="group" aria-label="Video sozlamalari">
-        <label><span>Sifat</span><select aria-label="Video sifati" value={videoSource(playback, qualityPreference).quality} onChange={changeQuality} disabled={playback.type !== 'hls' || !playback.qualities.length}>
-          <option value="auto">Avto</option>
-          {playback.qualities.map(height => <option key={height} value={height}>{height}p</option>)}
-        </select></label>
-        <label><span>Tezlik</span><select aria-label="Video tezligi" value={speed} onChange={event => { const next = event.target.value; setSpeed(next); playerRef.current?.playbackRate(Number(next)); }}>
-          <option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1">Oddiy</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option>
-        </select></label>
+        <div className="cvp-setting" role="radiogroup" aria-label="Video sifati">
+          <span>Sifat</span>
+          <div className="cvp-chips">
+            {[{ value: 'auto', label: 'Avto' }, ...playback.qualities.map(height => ({ value: String(height), label: `${height}p` }))].map(option => (
+              <button key={option.value} type="button" role="radio" aria-checked={String(videoSource(playback, qualityPreference).quality) === option.value} className="cvp-chip" disabled={playback.type !== 'hls' || !playback.qualities.length} onClick={() => changeQuality({ target: { value: option.value } })}>{option.label}</button>
+            ))}
+          </div>
+        </div>
+        <div className="cvp-setting" role="radiogroup" aria-label="Video tezligi">
+          <span>Tezlik</span>
+          <div className="cvp-chips">
+            {[['0.5', '0,5×'], ['0.75', '0,75×'], ['1', 'Oddiy'], ['1.25', '1,25×'], ['1.5', '1,5×'], ['2', '2×']].map(([value, label]) => (
+              <button key={value} type="button" role="radio" aria-checked={String(speed) === value} className="cvp-chip" onClick={() => { setSpeed(value); playerRef.current?.playbackRate(Number(value)); }}>{label}</button>
+            ))}
+          </div>
+        </div>
       </div>}
       <div className="cvp-controls">
         <button type="button" className="cvp-button" onClick={togglePlay} aria-label={playing ? 'To‘xtatish' : 'Ijro etish'}><Icon name={playing ? 'pause' : 'play'} /></button>
