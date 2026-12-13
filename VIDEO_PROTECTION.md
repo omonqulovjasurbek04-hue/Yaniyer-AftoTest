@@ -37,13 +37,47 @@ Tekshiruv chegarasi: mahalliy `tsc`, `eslint`, `vitest` (prisma mock'lari bilan;
 
 To'liq backend: 239 test o'tdi, 259 o'tkazib yuborildi (DB yo'q), xato yo'q. `vite build` o'tdi.
 
+## 2-BOSQICH NATIJALARI
+
+| Vazifa | Holat | Fayl | Test | Izoh |
+|---|---|---|---|---|
+| 2.1 Watermark har 20–40 s ko'chadi | bajarildi | `Frontend/src/components/QuizVideoPlayer.jsx` (`useWatermark`) | build o'tdi; brauzerda **TEKSHIRILMADI** | Matn: `ID` + akkaunt UUID'sining oxirgi 8 belgisi (telefon raqami ishlatilmadi — shaxsiy ma'lumot). Izohda "to'liq to'siq emas" deb yozilgan. |
+| 2.1 O'chirilsa/yashirilsa pauza + server hodisasi | bajarildi | shu fayl; `POST /api/content/hls/:id/tamper` (`questionHls.routes.ts`) | `videoAnomaly.test.ts` (tamper yozuvi, 401, 404) | MutationObserver (olib tashlash, style/class) + 3 s tekshiruv (display/visibility/opacity/o'lcham). 30 s da bitta xabar. Tamper faqat audit yozadi (`video.watermark_tamper`). |
+| 2.2 Anomaliya aniqlash | bajarildi | `Backend/src/services/videoAnomaly.service.ts`, ulanishi `questionHls.routes.ts` | `videoAnomaly.test.ts` (5 test: segment, kalit, IP, faqat-log rejimi, oddiy ko'rish) | Chegaralar env'da. Oshsa: sessiya `revokeFamily` bilan bekor, `video.suspicious` audit yozuvi, `console.error` JSON + Sentry + ixtiyoriy `VIDEO_ALERT_WEBHOOK_URL`. Audit'da IP xesh (10 belgi) sifatida, xom IP emas. Bir sessiyaga 10 daqiqada bitta alert. |
+| 2.4 Admin "shubhali akkauntlar" | bajarildi | `GET /api/admin/audit/video-suspicious?days=30` (`audit.routes.ts`, `audit:read`) | `videoAnomaly.test.ts` (oddiy user rad, admin agregatsiya) | UI yo'q (ixtiyoriy edi). Sxema migratsiyasi yo'q: "belgilash" audit log orqali. |
+| 2.3 Bir vaqtda sessiyalar | **kutilmoqda** | — | — | Quyida tavsiya; siz tanlamaguncha kod yozilmadi. |
+| 2.5 Forensic watermark | **kod yo'q** | — | — | Quyida variantlar. |
+
+Env (hammasi ixtiyoriy): `VIDEO_ANOMALY_ENABLED` (default true), `VIDEO_ANOMALY_ACTION` (`revoke` | `log`, default revoke), `VIDEO_ANOMALY_SEGMENTS_PER_MIN` (120), `VIDEO_ANOMALY_KEYS_PER_10MIN` (60), `VIDEO_ANOMALY_IPS_PER_10MIN` (3), `VIDEO_ALERT_WEBHOOK_URL`.
+
+Chegaralar asosi: 4 s segment = daqiqada ~15 ta (bitta sifat). 120/daq oddiy ko'rish, seek va sifat almashtirishdan ancha yuqori, lekin yuklovchi uchun past. **Real trafikda tekshirilmagan** — avval `VIDEO_ANOMALY_ACTION=log` bilan kuzatishni tavsiya qilaman. Ehtiyot: bir uy/ofis NAT orqasida 3 dan ortiq IP kam uchraydi, lekin mobil tarmoq o'zgarishi (Wi-Fi ↔ 4G) IP'ni almashtiradi; `IPS_PER_10MIN=3` yolg'on signal berishi mumkin.
+
+### 2.3 Tavsiya: bir vaqtda faol video sessiyalar chegarasi
+Variantlar:
+- **A. Yangisini rad etish** — chegara oshsa yangi `/access` 409 qaytaradi. Plyus: oddiy, ko'rayotgan foydalanuvchiga halaqit bermaydi. Minus: foydalanuvchi telefonni yopib qo'ygan bo'lsa, eski "faol" sessiya TTL (15 daq) tugaguncha yangisini bloklaydi — yolg'on rad.
+- **B. Eskisini bekor qilish** — yangi grant eng eski faol grantni o'chiradi. Plyus: foydalanuvchi doim ko'ra oladi (yangi qurilmaga o'tish tabiiy); ulashilgan akkaunt egasi hamma joyda uzilib turadi, bu ulashishga qarshi tabiiy bosim. Minus: ikki kishi bir akkauntda bir-birini uzib turadi (bu aslida maqsad).
+
+**Tavsiyam: B** (eskisini bekor qilish), default 2, `VIDEO_MAX_CONCURRENT_SESSIONS` env. Sabab: kam yolg'on rad, mijoz shikoyati kamroq. Amalga oshirish: Redis (yoki xotira) da `userId -> {sessionId, expiresAt}` ro'yxati; bekor qilingan grantning playlist/kalit so'rovi `stillEntitled`da 403 oladi (segmentlar 15 daqiqagacha ishlashi mumkin — kalit yangilanishi bilan to'xtaydi). **Qaror sizniki — tanlang, keyin yozaman.**
+
+### 2.5 Forensic (ko'rinmas) watermark — arxitektura taklifi (kod yo'q)
+Maqsad: sizib chiqqan videodan qaysi akkaunt manba ekanini aniqlash.
+
+| Variant | Qanday ishlaydi | Taxminiy narx | Plyus / minus |
+|---|---|---|---|
+| 1. A/B segment (o'z kuchimiz) | Har segment 2 ta variantda kodlanadi (ko'rinmas kichik farq); foydalanuvchiga A/B ketma-ketlik beriladi, ketma-ketlik = akkaunt ID kodi. | Servis puli yo'q; saqlash ~2× (20 klip uchun kichik), muhandislik ~2–4 hafta | Arzon. Lekin AES-128 bilan oldindan shifrlangan bitta kalit modeliga mos kelmaydi (segmentlarni sessiyaga qarab tanlash kerak, kalit baribir umumiy). Qayta kodlashga chidamlilik past. |
+| 2. Tashqi forensic xizmat (masalan NAGRA, Verimatrix, Irdeto, Friend MTS) | Provayder A/B watermark + DRM bilan paketlaydi. | Odatda minimal oylik kelishuv va daqiqa/ko'rish bo'yicha; ommaviy narx yo'q, ko'p hollarda oyiga yuzlab–minglab USD. **Aniq narx taklif so'rovi orqali**, men tasdiqlay olmayman. | Eng chidamli, lekin qimmat va bu loyiha hajmiga (20 qisqa klip) ortiqcha. |
+| 3. Server-tomonida har-sessiya ko'rinadigan/yarim ko'rinadigan overlay (ffmpeg) | Har grant uchun yangi kodlash. | CPU juda og'ir | Real vaqtda amaliy emas. |
+
+**Tavsiyam:** hozir hech biri. Videolar qisqa savol tushuntirishlari, Bilet 1 esa bepul; forensic watermark narxi foydasidan oshadi. Pullik video katalogi kengayganda 2-variant (xizmat) ni ko'rib chiqing. Yangi tashqi xizmat tanlovi sizniki.
+
 ## QOLDIQ XAVFLAR
 - Ekran yozish va kamera bilan olish to'xtatilmaydi (web'da DRM yo'q).
 - Ruxsati bor foydalanuvchi grant amal qilayotganda kalit va segmentlarni saqlab, `ffmpeg` bilan yig'ishi mumkin (AES-128 HLS cheklovi).
 - Kalit har video uchun bitta: bir marta sizib chiqsa, o'sha videoning barcha nusxalari ochiladi.
 - Bilet 1 bepul: istalgan ro'yxatdan o'tgan (va mehmon) foydalanuvchi 20 ta klipni ko'ra oladi; rate limit 8/daq.
-- Segment so'rovlari sanalmaydi va limitlanmaydi (2-bosqich).
-- Watermark faqat frontend overlay; DevTools bilan yashirish mumkin, video pauza qilinmaydi (2.1 da).
+- Anomaliya chegaralari evristik: sekin, chegara ostida yig'ish (masalan, 1 segment/soniya) ushlanmaydi. Chegaralarni real trafik bo'yicha sozlash kerak.
+- Watermark faqat frontend overlay: to'liq to'siq emas. Yashirilsa video pauza bo'ladi va serverga xabar ketadi, lekin API'ni to'g'ridan-to'g'ri chaqiruvchi yoki ekranni yozuvchi buni aylanib o'tadi; tamper xabari ishonchsiz mijozdan keladi, shuning uchun u faqat audit yozuvi.
+- Redis sozlanmasa, anomaliya hisoblagichlari har API jarayoni uchun alohida (bir nechta instansiyada chegara amalda oshadi).
 - Android'da `FLAG_SECURE` yo'q (3-bosqich).
 - Production'da HLS fayllari git'da yo'q; deploy ularsiz bo'lsa video umuman chiqmaydi.
 
@@ -60,4 +94,5 @@ To'liq backend: 239 test o'tdi, 259 o'tkazib yuborildi (DB yo'q), xato yo'q. `vi
 2. Qolgan 1291 video qayerda? Ular serverga HLS sifatida chiqarilsa, qaysi biletlar pullik bo'ladi?
 3. Video tarif (689 000 so'm) hozir serverda mavjud bo'lmagan videolarni sotadi — tariflar sahifasini yangilash kerakmi?
 4. HLS fayllarini production'ga qanday yetkazamiz (private bucket + server orqali proksi, yoki boshqa)?
-5. 2.3 bo'yicha: bir vaqtda faol video sessiyalari chegarasidan oshganda eskisini bekor qilishmi yoki yangisini rad etishmi? (2-bosqichda tavsiya beriladi.)
+5. 2.3: A (yangisini rad etish) yoki B (eskisini bekor qilish, tavsiya)? Chegara default 2 mosmi?
+6. Anomaliya rejimi: boshida `log` (faqat kuzatish) yoki darhol `revoke`?
