@@ -63,3 +63,20 @@ Tekshiruv chegarasi: mahalliy mashinada `tsc`, `eslint`, `vitest` (mock'li unit 
 6. Mobil ilova (4-bosqich) va ro'yxatdan o'tishdagi enumeration tuzatilsinmi?
 7. Watermark shaffofligini oshirish va chegara chizig'i qo'shish kerakmi?
 8. `docs/VIDEO_HIMOYA_HISOBOT.md`, `docs/konsol_skript.js`, `docs/VIDEO-HIMOYA-ARXIV.md` fayllari commit qilinsinmi (hozir kuzatilmaydi)?
+
+## Qo'shimcha tekshiruv (getsentry `security-review` metodikasi bo'yicha)
+
+Metodika: faqat yuqori ishonchli topilmalar, avval ma'lumot oqimini kuzatish. Skill fayllari `.downloads/` da ko'rib chiqish uchun turibdi, o'rnatilmagan. Tekshiruv grep va fayl o'qish orqali qo'lda qilindi; yangi test yozilmadi va ishga tushirilmadi.
+
+| Mavzu | Natija | Dalil |
+|---|---|---|
+| Autentifikatsiyasiz route'lar | Faqat ommaviy katalog (`/courses`, `/lessons`); yopiq darslarda `videoUrl` bo'sh, `content` null | `routes/course.routes.ts:8-10`, `services/lesson.service.ts:34,56,82` |
+| SQL injection | Barcha raw so'rovlar tagged template (parametrlashtirilgan) | `leaderboard.service.ts:44`, `refund.service.ts:15` va boshqalar |
+| SSRF | Tashqi so'rov faqat Google token URL'iga (qat'iy konstanta) | `google.service.ts:49` |
+| Command injection | `spawn(cmd, args)` shell'siz | `lib/media/hls.ts:37` |
+| Mass assignment | `data: req.body` namunasi topilmadi | grep |
+| To'lov webhook | Imzo tekshiriladi, noto'g'ri imzo 401 | `payment.service.ts:82-84` |
+| Xato javoblari | Production'da stack chiqmaydi, umumiy 500 | `error.middleware.ts:62-69` |
+| JWT sir | Production'da kamida 32 belgi majburiy | `config/env.ts:13-18` |
+
+Yangi yuqori ishonchli zaiflik topilmadi. TEKSHIRILMADI: to'lov provayderlarining imzo algoritmi tafsiloti, parolni tiklash tokenining muddati/bir martaligi, jonli production.
