@@ -110,4 +110,44 @@ describe("question video anomaly detection", () => {
     }
     expect(suspiciousCalls()).toHaveLength(0);
   });
+
+  it("records a watermark tamper report in the audit log", async () => {
+    const res = await request(app).post("/api/content/hls/1_1/tamper").set(bearer("fam-t")).send({ reason: "removed" });
+    expect(res.status).toBe(204);
+    const data = (audit.mock.calls.at(-1)![0] as { data: { action: string; actorId: string; after: Record<string, string> } }).data;
+    expect(data).toMatchObject({ action: "video.watermark_tamper", actorId: userId });
+    expect(data.after).toMatchObject({ assetId: "question:1_1", reason: "removed" });
+    expect((await request(app).post("/api/content/hls/1_1/tamper")).status).toBe(401);
+    expect((await request(app).post("/api/content/hls/../x/tamper").set(bearer("fam-t"))).status).toBe(404);
+  });
+});
+
+describe("admin suspicious accounts list", () => {
+  it("is denied to a regular user", async () => {
+    const res = await request(app).get("/api/admin/audit/video-suspicious").set(bearer("fam-u"));
+    expect([401, 403]).toContain(res.status);
+  });
+
+  it("aggregates flags per account for an admin", async () => {
+    const { prisma } = await import("../src/config/database");
+    const adminId = "55555555-5555-4555-8555-555555555555";
+    const find = vi.spyOn(prisma.user, "findUnique").mockResolvedValue({ id: adminId, role: "ADMIN", isActive: true, tokenVersion: 0, totpEnabledAt: null } as never);
+    const many = vi.spyOn(prisma.auditLog, "findMany").mockResolvedValue([
+      { actorId: userId, action: "video.suspicious", after: { kind: "segments" }, createdAt: new Date() },
+      { actorId: userId, action: "video.watermark_tamper", after: { reason: "removed" }, createdAt: new Date() },
+    ] as never);
+    const users = vi.spyOn(prisma.user, "findMany").mockResolvedValue([{ id: userId, name: "T", role: "USER", isActive: true }] as never);
+    try {
+      const token = generateToken({ userId: adminId, role: "ADMIN", tv: 0, sid: "fam-admin" });
+      const res = await request(app).get("/api/admin/audit/video-suspicious?days=7").set({ Authorization: `Bearer ${token}` });
+      expect(res.status).toBe(200);
+      expect(res.body.accounts).toHaveLength(1);
+      expect(res.body.accounts[0]).toMatchObject({ userId, suspicious: 1, tamper: 1 });
+      expect(many.mock.calls[0][0]!.where).toMatchObject({ action: { in: ["video.suspicious", "video.watermark_tamper"] } });
+    } finally {
+      find.mockResolvedValue({ id: userId, role: "USER", isActive: true, tokenVersion: 0, totpEnabledAt: null } as never);
+      many.mockRestore();
+      users.mockRestore();
+    }
+  });
 });
