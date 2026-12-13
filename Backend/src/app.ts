@@ -29,8 +29,7 @@ import { publicCategoryRoutes, adminCategoryRoutes } from "./routes/category.rou
 import videoProgressRoutes from "./routes/videoProgress.routes";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { error } from "./utils/apiResponse";
-import { authMiddleware, AuthRequest } from "./middleware/auth.middleware";
-import { canWatchQuestionVideos } from "./services/access.service";
+import { authMiddleware } from "./middleware/auth.middleware";
 import { questionHlsRoutes } from "./routes/questionHls.routes";
 import { redactUrl } from "./utils/redact";
 import { asyncHandler } from "./middleware/asyncHandler";
@@ -223,38 +222,7 @@ app.use(
     immutable: false,
   })
 );
-app.use(
-  "/api/content/videos",
-  asyncHandler(authMiddleware),
-  asyncHandler(async (req: AuthRequest, res, next) => {
-    // Same entitlement as the HLS grant: the paid video tariff (or staff).
-    if (!(await canWatchQuestionVideos(req.user!))) {
-      res.sendStatus(403);
-      return;
-    }
-    next();
-  }),
-  (req, res, next) => {
-    if (!/^\/\d+_\d+\.mp4$/.test(req.path)) {
-      res.sendStatus(404);
-      return;
-    }
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.removeHeader("Access-Control-Allow-Credentials");
-    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-    res.setHeader("Cache-Control", "private, no-store");
-    if (req.method === "OPTIONS") {
-      res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-      res.sendStatus(204);
-      return;
-    }
-    next();
-  },
-  express.static(path.join(contentRoot, "videos"), {
-    index: false,
-    maxAge: 0,
-  })
-);
+// Question videos are served only as encrypted HLS through /api/content/hls; there is no plain MP4 route.
 app.use("/api/content/hls", questionHlsRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api", userRoutes);

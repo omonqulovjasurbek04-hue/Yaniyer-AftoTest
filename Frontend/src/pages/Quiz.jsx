@@ -9,7 +9,7 @@ import { CB, PageHead, Tabs, TopBar } from '../components/ui.jsx';
 import { APP } from '../lib/config.js';
 import { S } from '../lib/store.js';
 import { L } from '../lib/license.js';
-import { byId, tickets, topics, all, questions, progress, imgSrc, videoUrl, FREE_VID } from '../lib/questions.js';
+import { byId, tickets, topics, all, questions, progress, imgSrc, hasLocalVideo, FREE_VID } from '../lib/questions.js';
 import { fmt, shuffle, cx } from '../lib/utils.js';
 import { fetchWithAuth } from '../lib/api.js';
 import { videoDownloadLabel } from '../lib/videoDownload.js';
@@ -169,7 +169,7 @@ export default function Quiz() {
   const elapsed = () => (Date.now() - st.t0) / 1000;
   const reveal = (i) => st.done || (st.ans[i] != null && !SET.examView);
   const perm = (i) => st.perm[i] || (st.perm[i] = SET.shufA ? shuffle(Q(i).o.map((_, k) => k)) : Q(i).o.map((_, k) => k));
-  const vidAllowed = (q) => !!(cfg.c.video && q.vid && !APP.unavailableVideos.includes(q.vid) && (FREE_VID.includes(q.ticket) || L.hasVideo()));
+  const vidAllowed = (q) => !!(cfg.c.video && hasLocalVideo(q) && !APP.unavailableVideos.includes(q.vid) && (FREE_VID.includes(q.ticket) || L.hasVideo()));
   const vidReady = (q) => vidAllowed(q) && !!APP.videoBase && !st.badVid[q.id];
 
   const schedule = (fn, ms) => {
@@ -441,7 +441,7 @@ export default function Quiz() {
     if (!q) return null;
     const wrong = answered && rv && a !== q.c;
     if (vidReady(q) && st.vid[i]) {
-      const src = APP.localVideoIds?.includes(q.vid) ? q.vid : (videoUrl(q) || q.vid);
+      const src = q.vid;
       return (
         <div className="qimg relative block w-full overflow-hidden rounded-2xl border border-line bg-black">
           <div className="videojs-shell rounded-2xl">
@@ -499,7 +499,7 @@ export default function Quiz() {
           <span>{t('watchVid')}</span>
         </button>
       );
-    else if (cfg.c.video && q.vid && !APP.unavailableVideos.includes(q.vid) && wrong && !vidAllowed(q))
+    else if (cfg.c.video && hasLocalVideo(q) && !APP.unavailableVideos.includes(q.vid) && wrong && !vidAllowed(q))
       over = (
         <Link
           to="/tariffs"

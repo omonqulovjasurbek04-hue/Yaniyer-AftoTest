@@ -118,14 +118,13 @@ describe("grant endpoint /api/content/hls/:id/access", () => {
 });
 
 describe("bypass routes around the grant", () => {
-  // Frontend/app uses APP.videoBase=/api/content/videos/ for localVideoIds (settings.json), and the route is gated by authMiddleware only.
-  it("/api/content/videos/:id.mp4 is refused to a tariff-less user", async () => {
+  it("/api/content/videos/:id.mp4 no longer exists (404)", async () => {
     const res = await request(app).get("/api/content/videos/1_1.mp4").set(bearer("stud")).buffer(true).parse((s, cb) => {
       const c: Buffer[] = [];
       s.on("data", (x: Buffer) => c.push(x));
       s.on("end", () => cb(null, Buffer.concat(c)));
     });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
   });
 
   it.fails("KNOWN GAP: /availability must not tell a tariff-less user which clips exist", async () => {

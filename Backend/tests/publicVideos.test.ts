@@ -96,8 +96,6 @@ describe("question video delivery", () => {
     // A clip with only a plain MP4 (no HLS package) is never granted.
     fs.writeFileSync(path.join(videoDir, "1_4.mp4"), videoBytes);
     expect((await request(app).post("/api/content/hls/1_4/access").set(auth)).status).toBe(404);
-    expect((await request(app).get("/api/content/videos/1_1.mp4")).status).toBe(401);
-    expect((await request(app).get("/api/content/videos/1_1.mp4").set("Authorization", "Bearer forged.token")).status).toBe(401);
   });
 
   it("serves the AES key only for an encrypted playlist with a matching playback proof", async () => {
@@ -131,25 +129,9 @@ describe("question video delivery", () => {
     expect((await request(app).get(url).set("Cookie", `${playbackCookie(grant)}x`)).status).toBe(403);
   });
 
-  it("serves MP4 ranges with public CORS headers", async () => {
-    const response = await request(app)
-      .get("/api/content/videos/1_1.mp4")
-      .set(auth)
-      .set("Origin", "https://mobile.example")
-      .set("Range", "bytes=2-5")
-      .buffer(true)
-      .parse((stream, callback) => {
-        const chunks: Buffer[] = [];
-        stream.on("data", (chunk: Buffer) => chunks.push(chunk));
-        stream.on("end", () => callback(null, Buffer.concat(chunks)));
-      });
-
-    expect(response.status).toBe(206);
-    expect(response.headers["content-type"]).toMatch(/^video\/mp4/);
-    expect(response.headers["content-range"]).toBe(`bytes 2-5/${videoBytes.length}`);
-    expect(response.headers["access-control-allow-origin"]).toBe("*");
-    expect(response.headers["cross-origin-resource-policy"]).toBe("cross-origin");
-    expect(response.body.toString()).toBe("2345");
+  it("has no plain MP4 route for question videos, signed in or not", async () => {
+    expect((await request(app).get("/api/content/videos/1_1.mp4")).status).toBe(404);
+    expect((await request(app).get("/api/content/videos/1_1.mp4").set(auth).set("Range", "bytes=0-5")).status).toBe(404);
   });
 
   it("does not expose non-MP4 or nested paths", async () => {
