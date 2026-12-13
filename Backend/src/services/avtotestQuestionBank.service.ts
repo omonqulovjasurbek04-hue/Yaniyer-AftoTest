@@ -7,12 +7,6 @@ import { questionBankDocumentSchema, questionBankUpdateSchema, type QuestionBank
 
 const SETTING_KEY = "avtotest.question-bank";
 
-const readStoredVersion = (value: Prisma.JsonValue): number => {
-  if (!value || Array.isArray(value) || typeof value !== "object") return 0;
-  const version = (value as Prisma.JsonObject).ver;
-  return typeof version === "number" && Number.isSafeInteger(version) ? version : 0;
-};
-
 const summarize = (bank: QuestionBankDocument | null) =>
   bank ? { version: bank.ver, topicCount: bank.topics.length, questionCount: bank.q.length } : null;
 

@@ -4,9 +4,9 @@
  */
 
 import { prisma } from "../config/database";
-import { badRequest, forbidden } from "../utils/errors";
+import { badRequest } from "../utils/errors";
 import { writeAudit } from "./audit.service";
-import { cache, cacheKeys } from "../lib/cache";
+import { cache } from "../lib/cache";
 
 export interface PlatformSettings {
   // General
@@ -152,7 +152,7 @@ export const getSettings = async (): Promise<PlatformSettings> => {
   stored.forEach(({ key, value }) => {
     if (key === "enableTelegramAuth" || key === "enableTelegramNotifications") return;
     try {
-      (settings as any)[key] = JSON.parse(value);
+      (settings as Record<string, unknown>)[key] = JSON.parse(value);
     } catch {
       // Keep default if parse fails
     }
@@ -318,8 +318,8 @@ export const getDashboardStats = async (): Promise<DashboardStats> => {
     passedTests,
     totalEnrollments,
     activeEnrollments,
-    totalOrders,
-    paidOrders,
+    _totalOrders,
+    _paidOrders,
     pendingOrders,
     totalGroups,
     activeGroups,
@@ -456,7 +456,7 @@ export const getRecentActivity = async (limit = 20): Promise<RecentActivity[]> =
       id: e.id,
       type: 'enrollment' as const,
       action: 'course_enrolled',
-      description: `${e.user.name} - ${(e.course as any).title} kursiga yozildi`,
+      description: `${e.user.name} - ${(e.course as { title: string }).title} kursiga yozildi`,
       userId: e.userId,
       userName: e.user.name,
       timestamp: e.createdAt,

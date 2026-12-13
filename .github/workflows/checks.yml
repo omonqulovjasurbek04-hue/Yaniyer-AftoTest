@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git ls-files -z | grep -E -z '(^|/)(\.env($|\.)|.*\.(pem|key|jks|keystore|p12|pfx|apk))' >/dev/null; then
+          if git ls-files -z | grep -E -z '(^|/)(\.env($|\.)|.*\.(pem|key|jks|keystore|p12|pfx|apk))' | grep -v -z -E '\.(example|sample)$' >/dev/null; then
             echo "Tracked secret or release-key file detected"
             exit 1
           fi

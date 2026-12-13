@@ -3,7 +3,7 @@ import { clearLeaderboardCache } from "./leaderboard.service";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/database";
 import { TestStartInput, TestAnswerInput, TestFinishInput, TICKET_COUNT, TICKET_SIZE } from "../validators/test";
-import { badRequest, conflict, forbidden, notFound } from "../utils/errors";
+import { badRequest, forbidden, notFound } from "../utils/errors";
 import { testErrors } from "./i18nErrors.service";
 import { buildResult } from "./result.service";
 import { notify } from "./notification.service";

@@ -25,7 +25,7 @@ export const errorMiddleware = (
   }
 
   if (err instanceof HttpError) {
-    const message = err.translationKey ? t(err.translationKey as any, lang) : err.message;
+    const message = err.translationKey ? t(err.translationKey as Parameters<typeof t>[0], lang) : err.message;
     error(res, message, err.status, err.details ?? []);
     return;
   }

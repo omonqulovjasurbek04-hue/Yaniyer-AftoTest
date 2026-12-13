@@ -60,7 +60,7 @@ export const cacheMiddleware = (options: CacheOptions) => {
     const originalJson = res.json.bind(res);
     let responseCached = false;
 
-    res.json = function(data: any) {
+    res.json = function(data: unknown) {
       if (!responseCached && res.statusCode === 200) {
         responseCached = true;
         // Cache in background
