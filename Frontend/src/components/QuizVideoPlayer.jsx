@@ -189,10 +189,11 @@ export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError,
       sources: [{ src: source.src, type: source.type }],
     });
     playerRef.current = player;
-    // Deterrents only: hide the browser's download, picture-in-picture and cast entries on the <video>.
+    // Deterrents only (they do not stop a determined user): hide the browser's download, picture-in-picture and cast entries.
+    // The player's blob: URLs come from hls.js/MSE and cannot be hidden from DevTools; the AES key and segments stay behind the session cookie.
     const media = element.querySelector('video');
     if (media) {
-      media.setAttribute('controlsList', 'nodownload noplaybackrate');
+      media.setAttribute('controlsList', 'nodownload noremoteplayback noplaybackrate');
       media.setAttribute('disablePictureInPicture', '');
       media.setAttribute('disableRemotePlayback', '');
       media.draggable = false;

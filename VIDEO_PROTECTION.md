@@ -70,6 +70,19 @@ Maqsad: sizib chiqqan videodan qaysi akkaunt manba ekanini aniqlash.
 
 **Tavsiyam:** hozir hech biri. Videolar qisqa savol tushuntirishlari, Bilet 1 esa bepul; forensic watermark narxi foydasidan oshadi. Pullik video katalogi kengayganda 2-variant (xizmat) ni ko'rib chiqing. Yangi tashqi xizmat tanlovi sizniki.
 
+## 3-BOSQICH NATIJALARI
+
+| Vazifa | Holat | Fayl | Test | Izoh |
+|---|---|---|---|---|
+| 3.1 Player deterrentlari | bajarildi | `Frontend/src/components/QuizVideoPlayer.jsx` | `vite build` o'tdi | `controlsList="nodownload noremoteplayback noplaybackrate"`, `disablePictureInPicture`, `disableRemotePlayback`, o'ng tugma va drag o'chiq (oldin qilingan). Kommentda "faqat deterrent" yozilgan. `blob:` URL'larni hls.js/MSE yaratadi, ularni DevTools'dan yashirib bo'lmaydi; himoya cookie va kalitda. |
+| 3.2 Android FLAG_SECURE | kod yozildi, **TEKSHIRILMADI** | `Mobile/android/app/src/main/java/uz/pravatest/app/MainActivity.java`, `res/values/bools.xml`, `src/debug/res/values/bools.xml` | yo'q | `onCreate` da `FLAG_SECURE`. Release'da yoqilgan, debug'da o'chiq (`secure_screen` bool). Gradle build ishga tushmadi: `cap sync` qilinmagan (`capacitor-cordova-android-plugins` papkasi yo'q), qurilmada ham sinalmadi. iOS loyihasi yo'q. |
+| 3.3 Mobilda faqat HLS+grant | talab qo'llanmaydi | — | `grep` | `Mobile/www` da faqat `data/questions.js` va rasmlar; `<video>`, `.mp4`, `.mov`, `hls` yo'q. Ilovada video ham, offline yuklab olish ham yo'q. |
+| 3.4 Token Keystore'da, `allowBackup=false` | qisman | `Mobile/android/app/src/main/AndroidManifest.xml` | yo'q | `allowBackup="false"` qilindi. Token localStorage'da emas: access token xotirada, refresh token httpOnly cookie (`Frontend/src/lib/api.js:44`). Keystore'ga ko'chirish uchun yangi Capacitor plagin kerak; cookie WebView'ning o'z saqlagichida turadi. Plagin tanlovi sizniki. |
+
+Muhim: mobil ilova hozir videosiz oflayn ilova, savollar `www/data/questions.js` da APK ichida ochiq. FLAG_SECURE butun ilovaga qo'llanadi (bitta WebView), shuning uchun savollar skrinshoti ham bloklanadi — foydalanuvchilar bundan shikoyat qilishi mumkin. Video mobilga qo'shilgunga qadar bu himoya hech narsani qoplamaydi. Qaror sizniki: qoldirish yoki `bools.xml` da `false` qilish.
+
+Eslatma: `Mobile/android` release `minifyEnabled false`; `Data/Yangiyer-Avtotest/Mobile` — eski nusxa, tegilmadi.
+
 ## QOLDIQ XAVFLAR
 - Ekran yozish va kamera bilan olish to'xtatilmaydi (web'da DRM yo'q).
 - Ruxsati bor foydalanuvchi grant amal qilayotganda kalit va segmentlarni saqlab, `ffmpeg` bilan yig'ishi mumkin (AES-128 HLS cheklovi).
@@ -78,7 +91,7 @@ Maqsad: sizib chiqqan videodan qaysi akkaunt manba ekanini aniqlash.
 - Anomaliya chegaralari evristik: sekin, chegara ostida yig'ish (masalan, 1 segment/soniya) ushlanmaydi. Chegaralarni real trafik bo'yicha sozlash kerak.
 - Watermark faqat frontend overlay: to'liq to'siq emas. Yashirilsa video pauza bo'ladi va serverga xabar ketadi, lekin API'ni to'g'ridan-to'g'ri chaqiruvchi yoki ekranni yozuvchi buni aylanib o'tadi; tamper xabari ishonchsiz mijozdan keladi, shuning uchun u faqat audit yozuvi.
 - Redis sozlanmasa, anomaliya hisoblagichlari har API jarayoni uchun alohida (bir nechta instansiyada chegara amalda oshadi).
-- Android'da `FLAG_SECURE` yo'q (3-bosqich).
+- Android `FLAG_SECURE` yozilgan, lekin build va qurilmada sinalmagan; kamera bilan olishni to'xtatmaydi.
 - Production'da HLS fayllari git'da yo'q; deploy ularsiz bo'lsa video umuman chiqmaydi.
 
 ## QO'LDA QILINADIGANLAR
