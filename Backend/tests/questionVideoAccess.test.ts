@@ -46,13 +46,3 @@ describe("question video entitlement", () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 });
-
-describe("mp4 fallback request origin", () => {
-  it("accepts a <video> element and rejects script fetch()", async () => {
-    const { isVideoElementRequest } = await import("../src/routes/questionHls.routes");
-    expect(isVideoElementRequest("video")).toBe(true);
-    expect(isVideoElementRequest(undefined)).toBe(true);
-    expect(isVideoElementRequest("empty")).toBe(false);
-    expect(isVideoElementRequest("document")).toBe(false);
-  });
-});

@@ -137,13 +137,12 @@ describe("bypass routes around the grant", () => {
     expect((await request(app).get("/api/content/hls/availability")).status).toBe(401);
   });
 
-  it("legacy /play/:token and /mp4/:token need an `eavto_qv` cookie that no code issues: a session token alone is refused", async () => {
+  it("legacy /play/:token needs an `eavto_qv` cookie that no code issues: a session token alone is refused", async () => {
     enrollments.mockResolvedValue([{ status: "ACTIVE", startsAt: past, expiresAt: future }] as never);
     const grant = await request(app).post("/api/content/hls/1_1/access").set(bearer("stud"));
     const token = cookieOf(grant).split("=")[1];
     expect((await request(app).get(`/api/content/hls/play/${token}/master.m3u8`)).status).toBe(403);
     expect((await request(app).get(`/api/content/hls/play/${token}/master.m3u8`).set("Cookie", `eavto_qv=${token}`)).status).toBe(403);
-    expect((await request(app).get(`/api/content/hls/mp4/${token}`).set("Cookie", `eavto_qv=${token}`)).status).toBe(403);
   });
 
   it("session routes without cookie, with forged cookie, or for another clip are refused", async () => {

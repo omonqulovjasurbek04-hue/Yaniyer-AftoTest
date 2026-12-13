@@ -14,7 +14,6 @@ import { redactUrl } from "../utils/redact";
 
 export const questionHlsRoutes = Router();
 const hlsRoot = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "hls");
-const videoRoot = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "videos");
 const secret = questionHlsSecret;
 const existing = async (file: string) => (await fs.stat(file).catch(() => null))?.isFile() === true;
 const qualityHeights = [360, 480, 720, 1080];
@@ -119,16 +118,6 @@ const sendHlsFile = async (res: Response, id: string, requested: string) => {
   return res.sendFile(absolute);
 };
 
-/** A <video> element sends Sec-Fetch-Dest: video; a script fetch() sends "empty". Browsers that omit the header are let through (no cookie, no access anyway). */
-export const isVideoElementRequest = (dest: string | undefined): boolean => dest === undefined || dest === "video";
-
-const sendMp4 = async (res: Response, id: string) => {
-  const absolute = path.join(videoRoot, `${id}.mp4`);
-  if (!(await existing(absolute))) return res.sendStatus(404);
-  res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" });
-  return res.type("mp4").sendFile(absolute, { acceptRanges: true });
-};
-
 questionHlsRoutes.get(
   "/availability",
   asyncHandler(authMiddleware),
@@ -136,7 +125,7 @@ questionHlsRoutes.get(
     const ids = await Promise.all(
       Array.from({ length: 20 }, async (_, i) => {
         const id = `1_${i + 1}`;
-        return (await availableQualities(id)).length > 0 || (await existing(path.join(videoRoot, `${id}.mp4`))) ? id : null;
+        return (await availableQualities(id)).length > 0 ? id : null;
       })
     );
     res.set("Cache-Control", "private, no-store").json({ ids: ids.filter(Boolean) });
@@ -152,8 +141,8 @@ questionHlsRoutes.post(
     if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
     if (!(await canWatchQuestionVideos(req.user!))) return res.sendStatus(403);
     const qualities = await availableQualities(id);
-    const hls = qualities.length > 0;
-    if (!hls && !(await existing(path.join(videoRoot, `${id}.mp4`)))) return res.sendStatus(404);
+    // Only encrypted HLS is ever served; there is no plain MP4 fallback.
+    if (qualities.length === 0) return res.sendStatus(404);
     const marker = typeof req.body?.marker === "string" && /^[A-Z0-9]{4,12}$/.test(req.body.marker) ? req.body.marker : undefined;
     if (marker) console.info(JSON.stringify({
       event: "question_video.playback_grant",
@@ -164,7 +153,7 @@ questionHlsRoutes.post(
     const exp = Math.floor(Date.now() / 1000) + ttl;
     const scoped = { kind: "VIDEO" as const, userId: req.user!.userId, sessionId: req.user!.sessionId, exp };
     const proof = signMediaToken(secret(), { ...scoped, assetId: `question:${id}` });
-    const route = hls ? `play/${id}` : `mp4/${id}`;
+    const route = `play/${id}`;
     res.cookie(SESSION_COOKIE, proof, {
       httpOnly: true,
       sameSite: "strict",
@@ -173,8 +162,8 @@ questionHlsRoutes.post(
       maxAge: ttl * 1000,
     });
     res.set("Cache-Control", "private, no-store").json({
-      url: hls ? `${cookiePath}/session/${route}/master.m3u8` : `${cookiePath}/session/${route}`,
-      type: hls ? "hls" : "mp4",
+      url: `${cookiePath}/session/${route}/master.m3u8`,
+      type: "hls",
       qualities,
     });
   })
@@ -185,14 +174,6 @@ questionHlsRoutes.get("/session/play/:id/:file(*)", asyncHandler(async (req, res
   if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
   if (!sessionClaims(req, id)) return res.sendStatus(403);
   return sendHlsFile(res, id, req.params.file);
-}));
-
-questionHlsRoutes.get("/session/mp4/:id", asyncHandler(async (req, res) => {
-  const id = req.params.id;
-  if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
-  if (!isVideoElementRequest(req.get("sec-fetch-dest"))) return res.sendStatus(403);
-  if (!sessionClaims(req, id)) return res.sendStatus(403);
-  return sendMp4(res, id);
 }));
 
 questionHlsRoutes.get(
@@ -209,12 +190,3 @@ questionHlsRoutes.get(
     return sendHlsFile(res, id, req.params.file);
   })
 );
-
-questionHlsRoutes.get("/mp4/:token", asyncHandler(async (req, res) => {
-  const claims = verifyMediaToken(secret(), req.params.token);
-  const id = claims?.assetId?.startsWith("question:") ? claims.assetId.slice(9) : "";
-  if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
-  if (!isVideoElementRequest(req.get("sec-fetch-dest"))) return res.sendStatus(403);
-  if (!hasPlaybackProof(req, claims)) return res.sendStatus(403);
-  return sendMp4(res, id);
-}));

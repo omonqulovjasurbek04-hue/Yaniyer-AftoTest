@@ -55,10 +55,10 @@ afterAll(async () => {
 });
 
 describe("question video delivery", () => {
-  it("uses an asset-scoped cookie and token-free URL for HLS and MP4", async () => {
+  it("uses an asset-scoped cookie and token-free URL for HLS", async () => {
     expect((await request(app).post("/api/content/hls/1_1/access")).status).toBe(401);
     const available = await request(app).get("/api/content/hls/availability").set(auth);
-    expect(available.body.ids).toEqual(["1_1", "1_2"]);
+    expect(available.body.ids).toEqual(["1_1"]);
     const grant = await request(app).post("/api/content/hls/1_1/access").set(auth);
     expect(grant.status).toBe(200);
     expect(grant.body.qualities).toEqual([360]);
@@ -89,21 +89,8 @@ describe("question video delivery", () => {
     expect((await request(app).get(multiQuality.body.url.replace("master.m3u8", "480p/index.m3u8")).set("Cookie", playbackCookie(multiQuality))).status).toBe(200);
     const otherGrant = await request(app).post("/api/content/hls/1_2/access").set(auth);
     expect((await request(app).get(grant.body.url).set("Cookie", playbackCookie(otherGrant))).status).toBe(403);
-    const mp4Grant = await request(app).post("/api/content/hls/1_2/access").set(auth);
-    expect(mp4Grant.body.type).toBe("mp4");
-    expect(mp4Grant.body.qualities).toEqual([]);
-    expect(mp4Grant.body.url).toBe("/api/content/hls/session/mp4/1_2");
-    expect(mp4Grant.headers["set-cookie"][0]).toContain("Path=/api/content/hls/session/mp4/1_2");
-    expect((await request(app).get(mp4Grant.body.url)).status).toBe(403);
-    const mp4 = await request(app).get(mp4Grant.body.url).set("Cookie", playbackCookie(mp4Grant)).set("Range", "bytes=2-5");
-    expect(mp4.status).toBe(206);
-    expect(mp4.headers["content-range"]).toBe(`bytes 2-5/${videoBytes.length}`);
-    expect(mp4.headers["cache-control"]).toBe("private, no-store");
-    expect(mp4.headers["cross-origin-resource-policy"]).toBe("same-origin");
-    expect((await request(app).get(mp4Grant.body.url.replace(/mp4\/[^/]+/, "mp4/invalid"))).status).toBe(404);
-    expect((await request(app).get(mp4Grant.body.url).set("Cookie", cookie)).status).toBe(403);
-  });
-  it("requires a valid account before serving a clip", async () => {
+    // A clip with only a plain MP4 (no HLS package) is never granted.
+    expect((await request(app).post("/api/content/hls/1_2/access").set(auth)).status).toBe(404);
     expect((await request(app).get("/api/content/videos/1_1.mp4")).status).toBe(401);
     expect((await request(app).get("/api/content/videos/1_1.mp4").set("Authorization", "Bearer forged.token")).status).toBe(401);
   });
