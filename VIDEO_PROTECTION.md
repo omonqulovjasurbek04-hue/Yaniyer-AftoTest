@@ -109,6 +109,15 @@ Qaror uchun savollar: DRM'ni qaysi kontentga qo'llaymiz (faqat pullik)? Safari/i
 ### 4.3 Sifat cheklovi (taklif, default o'chiq)
 DRM bor qurilmada (Widevine L1/FairPlay) 720p–1080p, DRM yo'q yoki zaif (L3, emulyator, brauzer) qurilmada faqat 360p–480p (SD). Mijoz DRM darajasini yashira oladi, shuning uchun qaror serverda: litsenziya serveri qaytargan xavfsizlik darajasiga qarab. `availableQualities()` (`questionHls.routes.ts`) va `master.m3u8` filtri orqali amalga oshadi. DRM tanlanmaguncha amalga oshirib bo'lmaydi, shuning uchun yozilmadi.
 
+## 5-BOSQICH: HUQUQIY
+
+| Vazifa | Holat | Fayl | Izoh |
+|---|---|---|---|
+| 5.1 Shartlarga video bandi (uz lotin + rus) | qoralama | `docs/legal/TERMS-VIDEO-CLAUSE.draft.md` | Nusxalash/yuklab olish/tarqatish, himoyani chetlab o'tish, akkaunt ulashish taqiqi, bloklash, watermark va so'rovlarni qayd etish haqida ogohlantirish. Rus matni men tomonimdan yozilgan, ona tilida so'zlovchi va yurist tekshirishi shart. Saytga ulanmagan. |
+| 5.2 Sizib chiqish incident rejasi | qoralama | `docs/legal/LEAK-INCIDENT-PLAN.md` | Dalil saqlash, `ID xxxxxxxx` bo'yicha akkauntni topish (SQL), audit logdagi izlar, cheklash, takedown xati shabloni. DMCA AQSh qonuni: O'zbekiston tartibini yurist belgilaydi. Watermark akkauntni ko'rsatadi, shaxsni emas. |
+
+Ikkala hujjat `[qavs]` ichida to'ldirilishi kerak bo'lgan joylarga ega va yurist tekshiruvisiz nashr qilinmasligi kerak. Maxfiylik siyosatidagi (`PRIVACY-POLICY.draft.md`) video so'rovlarini qayd etish bandi hali alohida yangilanmagan.
+
 ## QOLDIQ XAVFLAR
 - Ekran yozish va kamera bilan olish to'xtatilmaydi (web'da DRM yo'q).
 - Ruxsati bor foydalanuvchi grant amal qilayotganda kalit va segmentlarni saqlab, `ffmpeg` bilan yig'ishi mumkin (AES-128 HLS cheklovi).
