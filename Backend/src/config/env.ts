@@ -55,6 +55,11 @@ const storageDriver = (process.env.STORAGE_DRIVER || "local").toLowerCase();
 if (!["local", "s3"].includes(storageDriver)) {
   throw new Error("STORAGE_DRIVER must be local or s3");
 }
+// Production media must live in a private bucket: Render's disk is public to nobody but is wiped on every deploy,
+// and "local" there has meant media silently disappearing or being served from the repo checkout.
+if (nodeEnv === "production" && storageDriver === "local") {
+  throw new Error("STORAGE_DRIVER=local is not allowed in production; use s3 with a private bucket");
+}
 if (storageDriver === "s3" && (!process.env.S3_BUCKET || !process.env.S3_ACCESS_KEY_ID || !process.env.S3_SECRET_ACCESS_KEY)) {
   throw new Error("STORAGE_DRIVER=s3 requires S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY");
 }
