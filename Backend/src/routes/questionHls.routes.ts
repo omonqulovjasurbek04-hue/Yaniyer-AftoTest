@@ -1,5 +1,6 @@
 import fs from "fs/promises";
 import path from "path";
+import { pipeline } from "stream/promises";
 import { Request, Response, Router } from "express";
 import { authMiddleware, AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../middleware/asyncHandler";
@@ -7,6 +8,7 @@ import { env } from "../config/env";
 import { signMediaToken, verifyMediaToken } from "../lib/media/signing";
 import { hlsContentType, hlsFile } from "../lib/media/keys";
 import { QUESTION_HLS_ID_RE, deriveQuestionHlsKey, questionHlsSecret } from "../lib/media/questionHls";
+import { questionHlsStorage } from "../lib/media/questionHlsStorage";
 import { canWatchQuestionVideos } from "../services/access.service";
 import { hasActiveSession } from "../services/session.service";
 import { writeAudit } from "../services/audit.service";
@@ -18,7 +20,6 @@ import { readCookie } from "../utils/cookies";
 import { redactUrl } from "../utils/redact";
 
 export const questionHlsRoutes = Router();
-const hlsRoot = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "hls");
 const settingsFile = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "web", "settings.json");
 const secret = questionHlsSecret;
 
@@ -32,7 +33,6 @@ export const freeVideoTickets = async (): Promise<number[]> => {
   }
 };
 const isFreeClip = async (id: string) => (await freeVideoTickets()).includes(Number(id.split("_")[0]));
-const existing = async (file: string) => (await fs.stat(file).catch(() => null))?.isFile() === true;
 const qualityHeights = [360, 480, 720, 1080];
 const COOKIE = "eavto_qv";
 const SESSION_COOKIE = "eavto_qv2";
@@ -57,12 +57,11 @@ const logDenied = (req: Request, entry: { assetId: string; reason: DenialReason;
 };
 
 const availableQualities = async (id: string): Promise<number[]> => {
-  const folder = path.join(hlsRoot, id);
-  const master = await fs.readFile(path.join(folder, "master.m3u8"), "utf8").catch(() => "");
+  const master = await questionHlsStorage.text(id, "master.m3u8");
   if (!master) return [];
   const paths = new Set(master.split(/\r?\n/).map(line => line.trim()));
   const found = await Promise.all(qualityHeights.map(async height =>
-    paths.has(`${height}p/index.m3u8`) && await existing(path.join(folder, `${height}p`, "index.m3u8")) ? height : null,
+    paths.has(`${height}p/index.m3u8`) && await questionHlsStorage.size(id, `${height}p/index.m3u8`) !== null ? height : null,
   ));
   return found.filter((height): height is number => height !== null);
 };
@@ -138,15 +137,16 @@ const sendHlsFile = async (res: Response, id: string, requested: string) => {
   if (!file) return res.sendStatus(404);
   res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" });
   if (isKeyFile(file)) {
-    const playlist = await fs.readFile(path.join(hlsRoot, id, file.replace(/key\.bin$/, "index.m3u8")), "utf8").catch(() => "");
-    if (!playlist.includes("#EXT-X-KEY:METHOD=AES-128")) return res.sendStatus(404);
+    if (file === "key.bin") return res.sendStatus(404);
+    const playlist = await questionHlsStorage.text(id, file.replace(/key\.bin$/, "index.m3u8"));
+    if (!playlist?.includes("#EXT-X-KEY:METHOD=AES-128")) return res.sendStatus(404);
     res.set("Content-Type", "application/octet-stream");
     return res.send(deriveQuestionHlsKey(secret(), id));
   }
-  const absolute = path.join(hlsRoot, id, file);
-  if (!(await existing(absolute))) return res.sendStatus(404);
+  const body = await questionHlsStorage.stream(id, file);
+  if (!body) return res.sendStatus(404);
   res.set("Content-Type", hlsContentType(file));
-  return res.sendFile(absolute);
+  await pipeline(body, res);
 };
 
 questionHlsRoutes.get(
