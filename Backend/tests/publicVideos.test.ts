@@ -87,10 +87,15 @@ describe("question video delivery", () => {
     const multiQuality = await request(app).post("/api/content/hls/1_1/access").set(auth);
     expect(multiQuality.body.qualities).toEqual([360, 480]);
     expect((await request(app).get(multiQuality.body.url.replace("master.m3u8", "480p/index.m3u8")).set("Cookie", playbackCookie(multiQuality))).status).toBe(200);
+    const other = path.join(dataRoot, "hls", "1_2");
+    fs.mkdirSync(path.join(other, "360p"), { recursive: true });
+    fs.writeFileSync(path.join(other, "master.m3u8"), "#EXTM3U\n360p/index.m3u8\n");
+    fs.writeFileSync(path.join(other, "360p", "index.m3u8"), "#EXTM3U\nseg_000.ts\n");
     const otherGrant = await request(app).post("/api/content/hls/1_2/access").set(auth);
     expect((await request(app).get(grant.body.url).set("Cookie", playbackCookie(otherGrant))).status).toBe(403);
     // A clip with only a plain MP4 (no HLS package) is never granted.
-    expect((await request(app).post("/api/content/hls/1_2/access").set(auth)).status).toBe(404);
+    fs.writeFileSync(path.join(videoDir, "1_4.mp4"), videoBytes);
+    expect((await request(app).post("/api/content/hls/1_4/access").set(auth)).status).toBe(404);
     expect((await request(app).get("/api/content/videos/1_1.mp4")).status).toBe(401);
     expect((await request(app).get("/api/content/videos/1_1.mp4").set("Authorization", "Bearer forged.token")).status).toBe(401);
   });
