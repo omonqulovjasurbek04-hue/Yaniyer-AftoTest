@@ -200,6 +200,31 @@ questionHlsRoutes.post(
   })
 );
 
+/**
+ * The player reports that its watermark was removed, hidden or restyled (2.1). This is a deterrent
+ * signal from an untrusted client: it only writes an audit entry (shown in the admin suspicious list),
+ * it never grants or revokes anything by itself.
+ */
+questionHlsRoutes.post(
+  "/:id/tamper",
+  asyncHandler(authMiddleware),
+  videoAccessRateLimiter,
+  asyncHandler(async (req: AuthRequest, res) => {
+    const id = req.params.id;
+    if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
+    const reason = ["removed", "hidden", "restyled"].includes(req.body?.reason) ? req.body.reason : "unknown";
+    await writeAudit({
+      actorId: req.user!.userId,
+      action: "video.watermark_tamper",
+      entity: "User",
+      entityId: req.user!.userId,
+      after: { assetId: `question:${id}`, reason },
+      reason: "watermark tampering reported by the player",
+    }).catch(() => undefined);
+    res.sendStatus(204);
+  })
+);
+
 questionHlsRoutes.get("/session/play/:id/:file(*)", asyncHandler(async (req, res) => {
   const id = req.params.id;
   if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);

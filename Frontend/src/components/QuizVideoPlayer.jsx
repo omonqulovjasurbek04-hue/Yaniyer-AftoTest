@@ -42,7 +42,14 @@ const absoluteSrc = value => {
  * Account-bound mark that drifts around the picture, so a leaked recording can be traced to the account.
  * It is created outside React and put back if someone deletes it from the DOM. A deterrent, not a download block.
  */
-function useWatermark(wrapperRef) {
+/**
+ * Per-account watermark (deterrent only — it does NOT stop screen recording or a determined attacker).
+ * Moves to a random spot every 20–40 s. If it is removed, hidden or restyled (MutationObserver),
+ * the video is paused and the server is told (audit log, shown to admins as "suspicious").
+ */
+function useWatermark(wrapperRef, onTamper) {
+  const tamperRef = useRef(onTamper);
+  tamperRef.current = onTamper;
   useEffect(() => {
     const wrapper = wrapperRef.current;
     const id = currentAccountId();
@@ -55,20 +62,43 @@ function useWatermark(wrapperRef) {
       mark.style.left = `${4 + Math.random() * 60}%`;
       mark.style.top = `${6 + Math.random() * 72}%`;
     };
+    const hidden = () => {
+      if (!wrapper.offsetWidth) return false; // the whole player is not laid out (hidden tab/route), not tampering
+      const cs = getComputedStyle(mark);
+      return cs.display === 'none' || cs.visibility !== 'visible' || Number(cs.opacity) < 0.1 || mark.offsetWidth < 8 || mark.offsetHeight < 8;
+    };
+    let lastReport = 0;
+    const report = reason => {
+      const now = Date.now();
+      if (now - lastReport < 30000) return;
+      lastReport = now;
+      tamperRef.current?.(reason);
+    };
     move();
     wrapper.appendChild(mark);
-    const observer = new MutationObserver(() => { if (!mark.isConnected) wrapper.appendChild(mark); });
+    const check = () => {
+      if (!mark.isConnected) { wrapper.appendChild(mark); report('removed'); return; }
+      if (hidden()) { mark.removeAttribute('style'); move(); report('hidden'); }
+    };
+    const observer = new MutationObserver(check);
     observer.observe(wrapper, { childList: true });
-    const timer = setInterval(move, 6000);
-    return () => { clearInterval(timer); observer.disconnect(); mark.remove(); };
+    observer.observe(mark, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+    let moverTimer = 0;
+    const schedule = () => { moverTimer = window.setTimeout(() => { move(); schedule(); }, 20000 + Math.random() * 20000); };
+    schedule();
+    const guard = setInterval(check, 3000); // catches stylesheet-based hiding that no mutation reports
+    return () => { window.clearTimeout(moverTimer); clearInterval(guard); observer.disconnect(); mark.remove(); };
   }, [wrapperRef]);
 }
 
 export default function QuizVideoPlayer({ src, poster, autoPlay, muted, onError, className }) {
   const wrapperRef = useRef(null);
-  useWatermark(wrapperRef);
   const hostRef = useRef(null);
   const playerRef = useRef(null);
+  useWatermark(wrapperRef, reason => {
+    playerRef.current?.pause?.();
+    if (src && !isDirectSource(src)) fetchWithAuth(`${APP.api}/content/hls/${encodeURIComponent(src)}/tamper`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) }).catch(() => {});
+  });
   const qualityChangeRef = useRef(0);
   const qualityPreferenceRef = useRef(preferredVideoQuality());
   const [playback, setPlayback] = useState(null);
