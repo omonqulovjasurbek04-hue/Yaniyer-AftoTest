@@ -10,6 +10,8 @@ export interface MediaClaims {
   sessionId?: string;
   /** Unix seconds. */
   exp: number;
+  /** Why the grant was issued: a free clip or a paid video tariff (audit only; access is re-checked server-side). */
+  ent?: "free" | "paid";
 }
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");

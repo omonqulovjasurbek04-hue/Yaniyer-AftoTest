@@ -8,13 +8,28 @@ import { signMediaToken, verifyMediaToken } from "../lib/media/signing";
 import { hlsContentType, hlsFile } from "../lib/media/keys";
 import { QUESTION_HLS_ID_RE, deriveQuestionHlsKey, questionHlsSecret } from "../lib/media/questionHls";
 import { canWatchQuestionVideos } from "../services/access.service";
+import { hasActiveSession } from "../services/session.service";
+import { writeAudit } from "../services/audit.service";
+import { prisma } from "../config/database";
 import { videoAccessRateLimiter } from "../middleware/rateLimit.middleware";
 import { readCookie } from "../utils/cookies";
 import { redactUrl } from "../utils/redact";
 
 export const questionHlsRoutes = Router();
 const hlsRoot = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "hls");
+const settingsFile = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "web", "settings.json");
 const secret = questionHlsSecret;
+
+/** Tickets whose question videos are free for every signed-in user (settings.json freeVideoTickets). Unreadable settings = none free. */
+export const freeVideoTickets = async (): Promise<number[]> => {
+  try {
+    const tickets = JSON.parse(await fs.readFile(settingsFile, "utf8")).freeVideoTickets;
+    return Array.isArray(tickets) ? tickets.filter(Number.isInteger) : [];
+  } catch {
+    return [];
+  }
+};
+const isFreeClip = async (id: string) => (await freeVideoTickets()).includes(Number(id.split("_")[0]));
 const existing = async (file: string) => (await fs.stat(file).catch(() => null))?.isFile() === true;
 const qualityHeights = [360, 480, 720, 1080];
 const COOKIE = "eavto_qv";
@@ -22,7 +37,7 @@ const SESSION_COOKIE = "eavto_qv2";
 const cookiePath = "/api/content/hls";
 const ttlSeconds = () => Math.max(300, Math.min(env.MEDIA_URL_TTL_SECONDS || 900, 900));
 
-type DenialReason = "cross_site" | "missing_cookie" | "bad_cookie" | "wrong_user" | "wrong_session";
+type DenialReason = "cross_site" | "missing_cookie" | "bad_cookie" | "wrong_user" | "wrong_session" | "revoked";
 const lastDenied = new Map<string, number>();
 const logDenied = (req: Request, entry: { assetId: string; reason: DenialReason; userId?: string; sessionId?: string }) => {
   const key = `${entry.userId ?? "anon"}:${entry.sessionId ?? ""}:${entry.assetId}:${entry.reason}`;
@@ -102,11 +117,25 @@ const sessionClaims = (req: Request, id: string) => {
   return claims;
 };
 
+/**
+ * A grant cookie lives up to 15 minutes. Playlists and keys (not every segment) re-check that the
+ * account is still active, the sign-in session was not revoked and, for paid clips, the tariff is still valid.
+ */
+const stillEntitled = async (claims: { userId: string; sessionId?: string }, id: string): Promise<boolean> => {
+  if (!claims.sessionId) return false;
+  const user = await prisma.user.findUnique({ where: { id: claims.userId }, select: { role: true, isActive: true, tokenVersion: true } });
+  if (!user?.isActive) return false;
+  if (!(await hasActiveSession(claims.userId, claims.sessionId, user.tokenVersion))) return false;
+  return (await isFreeClip(id)) || canWatchQuestionVideos({ userId: claims.userId, role: user.role });
+};
+
+const isKeyFile = (file: string) => file === "key.bin" || file.endsWith("/key.bin");
+
 const sendHlsFile = async (res: Response, id: string, requested: string) => {
   const file = hlsFile(requested);
   if (!file) return res.sendStatus(404);
   res.set({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" });
-  if (file === "key.bin" || file.endsWith("/key.bin")) {
+  if (isKeyFile(file)) {
     const playlist = await fs.readFile(path.join(hlsRoot, id, file.replace(/key\.bin$/, "index.m3u8")), "utf8").catch(() => "");
     if (!playlist.includes("#EXT-X-KEY:METHOD=AES-128")) return res.sendStatus(404);
     res.set("Content-Type", "application/octet-stream");
@@ -139,7 +168,8 @@ questionHlsRoutes.post(
   asyncHandler(async (req: AuthRequest, res) => {
     const id = req.params.id;
     if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
-    if (!(await canWatchQuestionVideos(req.user!))) return res.sendStatus(403);
+    const free = await isFreeClip(id);
+    if (!free && !(await canWatchQuestionVideos(req.user!))) return res.sendStatus(403);
     const qualities = await availableQualities(id);
     // Only encrypted HLS is ever served; there is no plain MP4 fallback.
     if (qualities.length === 0) return res.sendStatus(404);
@@ -152,7 +182,7 @@ questionHlsRoutes.post(
     const ttl = ttlSeconds();
     const exp = Math.floor(Date.now() / 1000) + ttl;
     const scoped = { kind: "VIDEO" as const, userId: req.user!.userId, sessionId: req.user!.sessionId, exp };
-    const proof = signMediaToken(secret(), { ...scoped, assetId: `question:${id}` });
+    const proof = signMediaToken(secret(), { ...scoped, assetId: `question:${id}`, ent: free ? "free" : "paid" });
     const route = `play/${id}`;
     res.cookie(SESSION_COOKIE, proof, {
       httpOnly: true,
@@ -172,8 +202,20 @@ questionHlsRoutes.post(
 questionHlsRoutes.get("/session/play/:id/:file(*)", asyncHandler(async (req, res) => {
   const id = req.params.id;
   if (!QUESTION_HLS_ID_RE.test(id)) return res.sendStatus(404);
-  if (!sessionClaims(req, id)) return res.sendStatus(403);
-  return sendHlsFile(res, id, req.params.file);
+  const claims = sessionClaims(req, id);
+  if (!claims) return res.sendStatus(403);
+  const file = req.params.file;
+  if (file.endsWith(".m3u8") || isKeyFile(file)) {
+    if (!(await stillEntitled(claims, id))) {
+      logDenied(req, { assetId: `question:${id}`, reason: "revoked", userId: claims.userId, sessionId: claims.sessionId });
+      return res.sendStatus(403);
+    }
+    if (isKeyFile(file)) {
+      // Every key hand-out is auditable; a failed audit write must not break playback.
+      await writeAudit({ actorId: claims.userId, action: "question_video.key", entity: "QuestionVideo", entityId: id }).catch(() => undefined);
+    }
+  }
+  return sendHlsFile(res, id, file);
 }));
 
 questionHlsRoutes.get(

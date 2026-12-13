@@ -157,14 +157,20 @@ describe("bypass routes around the grant", () => {
   });
 });
 
-describe("residual window after a grant (documented, not closed)", () => {
-  it("session cookie keeps working after the tariff is revoked and the session is gone (TTL window); no auth header is consulted", async () => {
+describe("grant is re-checked on playlists and keys", () => {
+  it("refuses the playlist once the tariff is revoked, even with a valid cookie", async () => {
     enrollments.mockResolvedValue([{ status: "ACTIVE", startsAt: past, expiresAt: future }] as never);
     const grant = await request(app).post("/api/content/hls/1_1/access").set(bearer("stud"));
+    expect(grant.status).toBe(200);
     enrollments.mockResolvedValue([] as never);
-    sessionRow.mockResolvedValue(null as never);
-    const res = await request(app).get(grant.body.url).set("Cookie", cookieOf(grant));
-    expect(res.status).toBe(200);
+    expect((await request(app).get(grant.body.url).set("Cookie", cookieOf(grant))).status).toBe(403);
+  });
+
+  it("refuses the playlist once the sign-in session is revoked", async () => {
+    enrollments.mockResolvedValue([{ status: "ACTIVE", startsAt: past, expiresAt: future }] as never);
+    const grant = await request(app).post("/api/content/hls/1_1/access").set(bearer("stud"));
+    sessionRow.mockResolvedValueOnce(null as never);
+    expect((await request(app).get(grant.body.url).set("Cookie", cookieOf(grant))).status).toBe(403);
   });
 });
 
