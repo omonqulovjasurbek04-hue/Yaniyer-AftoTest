@@ -11,6 +11,7 @@ import { canWatchQuestionVideos } from "../services/access.service";
 import { hasActiveSession } from "../services/session.service";
 import { writeAudit } from "../services/audit.service";
 import { recordVideoFetch } from "../services/videoAnomaly.service";
+import { isGrantRevoked, registerGrant } from "../services/videoConcurrency.service";
 import { prisma } from "../config/database";
 import { videoAccessRateLimiter } from "../middleware/rateLimit.middleware";
 import { readCookie } from "../utils/cookies";
@@ -183,7 +184,12 @@ questionHlsRoutes.post(
     const ttl = ttlSeconds();
     const exp = Math.floor(Date.now() / 1000) + ttl;
     const scoped = { kind: "VIDEO" as const, userId: req.user!.userId, sessionId: req.user!.sessionId, exp };
-    const proof = signMediaToken(secret(), { ...scoped, assetId: `question:${id}`, ent: free ? "free" : "paid" });
+    const { gid, evictedSessions } = registerGrant(req.user!.userId, req.user!.sessionId, `question:${id}`, ttl);
+    if (evictedSessions.length) {
+      // Concurrent-session cap reached: the oldest device lost its grants (policy: revoke oldest).
+      await writeAudit({ actorId: req.user!.userId, action: "video.session_evicted", entity: "User", entityId: req.user!.userId, after: { evictedSessions: evictedSessions.length, assetId: `question:${id}` } }).catch(() => undefined);
+    }
+    const proof = signMediaToken(secret(), { ...scoped, assetId: `question:${id}`, ent: free ? "free" : "paid", gid });
     const route = `play/${id}`;
     res.cookie(SESSION_COOKIE, proof, {
       httpOnly: true,
@@ -231,6 +237,10 @@ questionHlsRoutes.get("/session/play/:id/:file(*)", asyncHandler(async (req, res
   const claims = sessionClaims(req, id);
   if (!claims) return res.sendStatus(403);
   const file = req.params.file;
+  if (isGrantRevoked(claims.gid)) {
+    logDenied(req, { assetId: `question:${id}`, reason: "revoked", userId: claims.userId, sessionId: claims.sessionId });
+    return res.sendStatus(403);
+  }
   const kind = isKeyFile(file) ? "key" : file.endsWith(".m3u8") ? "playlist" : "segment";
   if (await recordVideoFetch({ userId: claims.userId, sessionId: claims.sessionId, assetId: `question:${id}`, ip: req.ip ?? "", file: kind })) {
     logDenied(req, { assetId: `question:${id}`, reason: "suspicious", userId: claims.userId, sessionId: claims.sessionId });

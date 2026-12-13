@@ -45,10 +45,10 @@ To'liq backend: 239 test o'tdi, 259 o'tkazib yuborildi (DB yo'q), xato yo'q. `vi
 | 2.1 O'chirilsa/yashirilsa pauza + server hodisasi | bajarildi | shu fayl; `POST /api/content/hls/:id/tamper` (`questionHls.routes.ts`) | `videoAnomaly.test.ts` (tamper yozuvi, 401, 404) | MutationObserver (olib tashlash, style/class) + 3 s tekshiruv (display/visibility/opacity/o'lcham). 30 s da bitta xabar. Tamper faqat audit yozadi (`video.watermark_tamper`). |
 | 2.2 Anomaliya aniqlash | bajarildi | `Backend/src/services/videoAnomaly.service.ts`, ulanishi `questionHls.routes.ts` | `videoAnomaly.test.ts` (5 test: segment, kalit, IP, faqat-log rejimi, oddiy ko'rish) | Chegaralar env'da. Oshsa: sessiya `revokeFamily` bilan bekor, `video.suspicious` audit yozuvi, `console.error` JSON + Sentry + ixtiyoriy `VIDEO_ALERT_WEBHOOK_URL`. Audit'da IP xesh (10 belgi) sifatida, xom IP emas. Bir sessiyaga 10 daqiqada bitta alert. |
 | 2.4 Admin "shubhali akkauntlar" | bajarildi | `GET /api/admin/audit/video-suspicious?days=30` (`audit.routes.ts`, `audit:read`) | `videoAnomaly.test.ts` (oddiy user rad, admin agregatsiya) | UI yo'q (ixtiyoriy edi). Sxema migratsiyasi yo'q: "belgilash" audit log orqali. |
-| 2.3 Bir vaqtda sessiyalar | **kutilmoqda** | — | — | Quyida tavsiya; siz tanlamaguncha kod yozilmadi. |
+| 2.3 Bir vaqtda sessiyalar (B: eskisini bekor qilish) | bajarildi | `Backend/src/services/videoConcurrency.service.ts`, `questionHls.routes.ts`, `lib/media/signing.ts` (`gid`) | `videoConcurrency.test.ts` (3) | Env `VIDEO_MAX_CONCURRENT_SESSIONS` (default 2). Cheklov qurilma (sign-in sessiya) bo'yicha; yangi qurilma doim kiradi, eng eski qurilma grantlari bekor (playlist, kalit va segment 403), audit `video.session_evicted`. Xotirada: bir nechta API instansiyada cheklov instansiya bo'yicha, restartda bekor qilinganlar unutiladi (grant eng ko'pi 15 daqiqa yashaydi). |
 | 2.5 Forensic watermark | **kod yo'q** | — | — | Quyida variantlar. |
 
-Env (hammasi ixtiyoriy): `VIDEO_ANOMALY_ENABLED` (default true), `VIDEO_ANOMALY_ACTION` (`revoke` | `log`, default revoke), `VIDEO_ANOMALY_SEGMENTS_PER_MIN` (120), `VIDEO_ANOMALY_KEYS_PER_10MIN` (60), `VIDEO_ANOMALY_IPS_PER_10MIN` (3), `VIDEO_ALERT_WEBHOOK_URL`.
+Env (hammasi ixtiyoriy): `VIDEO_MAX_CONCURRENT_SESSIONS` (2), `VIDEO_ANOMALY_ENABLED` (default true), `VIDEO_ANOMALY_ACTION` (`revoke` | `log`, default revoke), `VIDEO_ANOMALY_SEGMENTS_PER_MIN` (120), `VIDEO_ANOMALY_KEYS_PER_10MIN` (60), `VIDEO_ANOMALY_IPS_PER_10MIN` (3), `VIDEO_ALERT_WEBHOOK_URL`.
 
 Chegaralar asosi: 4 s segment = daqiqada ~15 ta (bitta sifat). 120/daq oddiy ko'rish, seek va sifat almashtirishdan ancha yuqori, lekin yuklovchi uchun past. **Real trafikda tekshirilmagan** — avval `VIDEO_ANOMALY_ACTION=log` bilan kuzatishni tavsiya qilaman. Ehtiyot: bir uy/ofis NAT orqasida 3 dan ortiq IP kam uchraydi, lekin mobil tarmoq o'zgarishi (Wi-Fi ↔ 4G) IP'ni almashtiradi; `IPS_PER_10MIN=3` yolg'on signal berishi mumkin.
 
@@ -57,7 +57,7 @@ Variantlar:
 - **A. Yangisini rad etish** — chegara oshsa yangi `/access` 409 qaytaradi. Plyus: oddiy, ko'rayotgan foydalanuvchiga halaqit bermaydi. Minus: foydalanuvchi telefonni yopib qo'ygan bo'lsa, eski "faol" sessiya TTL (15 daq) tugaguncha yangisini bloklaydi — yolg'on rad.
 - **B. Eskisini bekor qilish** — yangi grant eng eski faol grantni o'chiradi. Plyus: foydalanuvchi doim ko'ra oladi (yangi qurilmaga o'tish tabiiy); ulashilgan akkaunt egasi hamma joyda uzilib turadi, bu ulashishga qarshi tabiiy bosim. Minus: ikki kishi bir akkauntda bir-birini uzib turadi (bu aslida maqsad).
 
-**Tavsiyam: B** (eskisini bekor qilish), default 2, `VIDEO_MAX_CONCURRENT_SESSIONS` env. Sabab: kam yolg'on rad, mijoz shikoyati kamroq. Amalga oshirish: Redis (yoki xotira) da `userId -> {sessionId, expiresAt}` ro'yxati; bekor qilingan grantning playlist/kalit so'rovi `stillEntitled`da 403 oladi (segmentlar 15 daqiqagacha ishlashi mumkin — kalit yangilanishi bilan to'xtaydi). **Qaror sizniki — tanlang, keyin yozaman.**
+**Tavsiyam: B** (eskisini bekor qilish), default 2, `VIDEO_MAX_CONCURRENT_SESSIONS` env. Sabab: kam yolg'on rad, mijoz shikoyati kamroq. Amalga oshirish: Redis (yoki xotira) da `userId -> {sessionId, expiresAt}` ro'yxati; bekor qilingan grantning playlist/kalit so'rovi `stillEntitled`da 403 oladi (segmentlar 15 daqiqagacha ishlashi mumkin — kalit yangilanishi bilan to'xtaydi). **Qaror: B tanlandi va amalga oshirildi (yuqoridagi jadval).**
 
 ### 2.5 Forensic (ko'rinmas) watermark — arxitektura taklifi (kod yo'q)
 Maqsad: sizib chiqqan videodan qaysi akkaunt manba ekanini aniqlash.
@@ -94,5 +94,5 @@ Maqsad: sizib chiqqan videodan qaysi akkaunt manba ekanini aniqlash.
 2. Qolgan 1291 video qayerda? Ular serverga HLS sifatida chiqarilsa, qaysi biletlar pullik bo'ladi?
 3. Video tarif (689 000 so'm) hozir serverda mavjud bo'lmagan videolarni sotadi — tariflar sahifasini yangilash kerakmi?
 4. HLS fayllarini production'ga qanday yetkazamiz (private bucket + server orqali proksi, yoki boshqa)?
-5. 2.3: A (yangisini rad etish) yoki B (eskisini bekor qilish, tavsiya)? Chegara default 2 mosmi?
+5. 2.3: B tanlandi. Chegara default 2 mosmi? Ko'p instansiyada Redis'ga ko'chirish kerakmi?
 6. Anomaliya rejimi: boshida `log` (faqat kuzatish) yoki darhol `revoke`?

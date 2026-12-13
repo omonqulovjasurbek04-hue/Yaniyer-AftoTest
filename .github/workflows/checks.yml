@@ -30,7 +30,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm audit --omit=dev --audit-level=high
-      - run: npx vitest run tests/media.hls.test.ts tests/publicVideos.test.ts tests/questionHls.test.ts tests/questionVideoAccess.test.ts tests/jwt-session.test.ts tests/adminTwoFactor.test.ts tests/idor.test.ts tests/videoFreeTickets.test.ts tests/retest-video-entitlement.test.ts
+      - run: npx vitest run tests/media.hls.test.ts tests/publicVideos.test.ts tests/questionHls.test.ts tests/questionVideoAccess.test.ts tests/jwt-session.test.ts tests/adminTwoFactor.test.ts tests/idor.test.ts tests/videoFreeTickets.test.ts tests/retest-video-entitlement.test.ts tests/videoAnomaly.test.ts tests/videoConcurrency.test.ts
 
   frontend:
     runs-on: ubuntu-latest
