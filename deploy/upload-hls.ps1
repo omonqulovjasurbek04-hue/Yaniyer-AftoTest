@@ -81,10 +81,10 @@ try {
     npm run media:sync-questions -- --dry-run 2>&1 | Tee-Object -FilePath $log
     if ($LASTEXITCODE -ne 0) { Write-Host "Dry run failed. Nothing was uploaded. Log: $log" -ForegroundColor Red; Finish 1 }
     if (-not $Upload) {
-      Write-Host "Dry run OK. Re-run with -Upload to upload to bucket '$env:S3_BUCKET'." -ForegroundColor Green
+      Write-Host "Dry run OK. Re-run with -Upload to upload." -ForegroundColor Green
       Finish 0
     }
-    Write-Host "== Uploading to bucket '$env:S3_BUCKET' ==" -ForegroundColor Cyan
+    Write-Host "== Uploading ==" -ForegroundColor Cyan
     npm run media:sync-questions 2>&1 | Tee-Object -FilePath $log -Append
     if ($LASTEXITCODE -ne 0) { Write-Host "Upload failed. Safe to re-run; finished files are skipped. Log: $log" -ForegroundColor Red; Finish 1 }
     Write-Host "Done." -ForegroundColor Green
