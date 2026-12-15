@@ -38,7 +38,12 @@ import { i18nMiddleware } from "./lib/i18n";
 import { metricsMiddleware, renderMetrics } from "./lib/monitoring";
 import { redisStatus } from "./lib/redis";
 import { safeEqual } from "./utils/safeEqual";
-import { getStoredQuestionBank } from "./services/avtotestQuestionBank.service";
+import { testRateLimiter } from "./middleware/rateLimit.middleware";
+import { success } from "./utils/apiResponse";
+import { badRequest, conflict, forbidden, notFound } from "./utils/errors";
+import { listEnrollments } from "./services/student.service";
+import { AuthRequest, requireUserId } from "./middleware/auth.middleware";
+import { readQuestionBank, getStoredQuestionBank } from "./services/avtotestQuestionBank.service";
 
 const app: Application = express();
 
@@ -168,14 +173,36 @@ app.get(
 app.get("/api/health", asyncHandler(health));
 
 const contentRoot = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../Data"));
-app.get("/api/content/questions.json", asyncHandler(async (_req, res) => {
-  res.set("Cache-Control", "public, max-age=0, must-revalidate");
-  const bank = await getStoredQuestionBank();
-  if (bank) {
-    res.json(bank);
-    return;
+async function studentQuestion(req: AuthRequest) {
+  const bank = await readQuestionBank();
+  const row = bank.q.find(q => q[0] === req.params.id);
+  if (!row) throw notFound("Savol topilmadi");
+  const settings = JSON.parse(await fs.promises.readFile(path.join(contentRoot, "web/settings.json"), "utf8"));
+  if (!(Number.isInteger(settings.freeTickets) && row[1] <= settings.freeTickets)) {
+    const plans = [process.env.AVTOTEST_VIDEO_PACKAGE_ID, process.env.AVTOTEST_ODDIY_PACKAGE_ID].filter(Boolean);
+    const enrollments = await listEnrollments(requireUserId(req));
+    if (!enrollments.some(e => e.packageId && plans.includes(e.packageId) && e.isActive)) throw forbidden();
   }
-  res.sendFile(path.join(contentRoot, "web", "questions.json"));
+  return { row, ver: bank.ver };
+}
+app.get("/api/content/questions.json", asyncHandler(async (_req, res) => {
+  const { ver, built, topics, q } = await readQuestionBank();
+  res.set("Cache-Control", "no-store").json({ ver, built, topics, q: q.map(row => ({
+    id: row[0], ticket: row[1], n: row[2], optionCount: row[4].length,
+    image: row[6], topic: row[7], video: row[9],
+  })) });
+}));
+app.use("/api/content/quiz", asyncHandler(authMiddleware), testRateLimiter);
+app.get("/api/content/quiz/:id", asyncHandler(async (req, res) => {
+  const { row, ver } = await studentQuestion(req);
+  success(res.set("Cache-Control", "private, no-store"), { text: row[3], options: row[4], ver });
+}));
+app.post("/api/content/quiz/:id/answer", asyncHandler(async (req, res) => {
+  const { row, ver } = await studentQuestion(req);
+  const { selected, version } = req.body ?? {};
+  if (version !== ver) throw conflict("Savollar yangilandi. Sahifani qayta oching.");
+  if (!Number.isInteger(selected) || selected < 0 || selected >= row[4].length) throw badRequest("Variant raqami yaroqsiz");
+  success(res.set("Cache-Control", "private, no-store"), { correct: selected === row[5] });
 }));
 app.get("/api/content/version.json", asyncHandler(async (_req, res) => {
   res.set("Cache-Control", "public, max-age=0, must-revalidate");

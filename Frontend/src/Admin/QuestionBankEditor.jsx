@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { request } from '../lib/api.js';
-import { APP } from '../lib/config.js';
 import { imgSrc } from '../lib/questions.js';
 
 const PAGE_SIZE = 15;
@@ -53,13 +52,7 @@ function QuestionBankEditor() {
     setError('');
     setNotice('');
     try {
-      const response = await fetch(`${APP.contentBase}questions.json?t=${Date.now()}`, {
-        cache: 'no-store',
-        credentials: 'include',
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok) throw new Error(`Savollar bankini yuklab bo‘lmadi (${response.status}).`);
-      const bank = await response.json();
+      const bank = await request('/admin/avtotest/question-bank');
       if (!isQuestionBank(bank)) throw new Error('Server qaytargan savollar banki yaroqsiz.');
       setOriginal(bank);
       setDraft(clone(bank));

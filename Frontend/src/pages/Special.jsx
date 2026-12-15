@@ -10,10 +10,10 @@ export default function Special() {
   const { t, questions } = useApp();
   const st = S.stats();
   const cnt = {
-    hard: questions.filter((q) => q.o.length >= 5).length,
+    hard: questions.filter((q) => q.optionCount >= 5).length,
     img: questions.filter((q) => q.img).length,
     noimg: questions.filter((q) => !q.img).length,
-    yesno: questions.filter((q) => q.o.length === 2).length,
+    yesno: questions.filter((q) => q.optionCount === 2).length,
     new: questions.filter((q) => !(q.id in st)).length,
     rand: 20,
   };

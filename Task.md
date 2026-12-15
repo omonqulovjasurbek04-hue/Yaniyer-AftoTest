@@ -1,5 +1,21 @@
 # Yangiyer Avtotest — bajariladigan ishlar rejasi
 
+## 15 dekabr — web va mobil kontent auditi
+
+Qaror: barcha biletlar internet bilan ishlaydi. Bilet 1 uchun bepul video siyosati saqlanadi.
+
+| Holat | Vazifa va dalil |
+|---|---|
+| [✔] | Web savollar bankining statik importini va qdata offline nusxasini olib tashlash. Frontend build o‘tdi; 18 ta namunaviy savol yozuvi yig‘ilgan JS fayllarida topilmadi. |
+| [✔] | Yopiq dars segmenti, poster va S3 imzolagan media javobiga private, no-store qo‘llash. media.hls va s3-storage regressiya testlari o‘tdi. |
+| [✔] | Bilet 1, premium tarif, HLS paketlash, rasm dekodlash va boshqa talabaning natijasini rad etish uchun lokal testlar. Birinchi ishga tushirishda 30 PASS, DB talab qiluvchi 10 test skip. |
+| [✔] | Alohida PostgreSQL 16 da migratsiyalar va exam, media.access, media.hls, media.direct, s3-storage testlari: 22 PASS, 0 skip. Bu natijalar oldingi sinovlar bilan qisman kesishadi. |
+| [✔] | Web biletining tanlangan variantini backend baholaydi. Ochiq katalog faqat navigatsiya metama’lumotini beradi; autentifikatsiyalangan klient bir savol matni va variantlarini oladi. Baholash javobi faqat correct boolean. To‘liq bank GET/PUT tests:manage ruxsati bilan himoyalangan. onlineTicket va avtotestQuestionBank: 7 PASS. |
+| [✔] | Mobil Capacitor yig‘ilishi web bilan bir xil server baholash klientini oladi. Android sync muvaffaqiyatli. Web dist va Android public aktivlarining har biri 1 311 ta manba yozuviga solishtirildi: to‘liq savol yozuvlari va offline questions.js/json aniqlanmadi. |
+| [x] | Savol rasmlarini ochiq demo va yopiq materiallarga ajratish. Hozir app.ts umumiy rasmlarni statik yoki CDN orqali beradi. Yopiq rasm/PDF va preview huquqlarini ikki hisob bilan brauzerda sinash. |
+| [x] | Offline–online o‘tish, akkaunt almashish, progress va media cache’ni haqiqiy brauzer va Android release’da tekshirish. |
+| [x] | Production bucket ACL, eski storage credential bekor qilingani, real DRM, backup tiklanishi va deploy qilingan commitni tasdiqlash. |
+
 Bu fayl loyiha bo‘yicha keyingi ishlarni ketma-ket bajarish uchun tuzilgan. Har bir bosqichdan keyin natijani tekshirmasdan keyingi bosqichga o‘tilmasin.
 
 ## Holat (2026-12-15 yangilangan)

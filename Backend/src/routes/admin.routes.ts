@@ -1,3 +1,5 @@
+import { readQuestionBank } from "../services/avtotestQuestionBank.service";
+import { success } from "../utils/apiResponse";
 import { Router } from "express";
 import * as adminController from "../controllers/admin.controller";
 import * as adminSettingsController from "../controllers/adminSettings.controller";
@@ -42,6 +44,9 @@ router.get("/questions", tests, asyncHandler(adminController.listQuestions));
 router.post("/questions", tests, asyncHandler(adminController.createQuestion));
 router.put("/questions/:id", tests, asyncHandler(adminController.updateQuestion));
 router.delete("/questions/:id", tests, asyncHandler(adminController.deleteQuestion));
+router.get("/avtotest/question-bank", tests, asyncHandler(async (_req, res) => {
+  success(res.set("Cache-Control", "private, no-store"), await readQuestionBank());
+}));
 router.put("/avtotest/question-bank", tests, asyncHandler(adminController.updateAvtotestQuestionBank));
 
 router.get("/statistics", users, asyncHandler(adminController.getStatistics));

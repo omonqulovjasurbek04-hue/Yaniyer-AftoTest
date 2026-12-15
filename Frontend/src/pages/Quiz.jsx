@@ -11,7 +11,7 @@ import { S } from '../lib/store.js';
 import { L } from '../lib/license.js';
 import { byId, tickets, topics, all, questions, progress, imgSrc, hasLocalVideo, FREE_VID } from '../lib/questions.js';
 import { fmt, shuffle, cx } from '../lib/utils.js';
-import { fetchWithAuth } from '../lib/api.js';
+import { fetchWithAuth, request } from '../lib/api.js';
 import { videoDownloadLabel } from '../lib/videoDownload.js';
 
 const BTN =
@@ -22,10 +22,10 @@ const getLogo = () => imgSrc('logo.webp');
 function special(p) {
   const st = S.stats();
   const f = {
-    hard: (q) => q.o.length >= 5,
+    hard: (q) => q.optionCount >= 5,
     img: (q) => !!q.img,
     noimg: (q) => !q.img,
-    yesno: (q) => q.o.length === 2,
+    yesno: (q) => q.optionCount === 2,
     new: (q) => !(q.id in st),
   };
   if (p === 'rand') return shuffle(all).slice(0, 20);
@@ -122,7 +122,8 @@ function freshState(cfg) {
   const r = cfg.c.resume;
   return {
     i: r ? Math.min(r.i || 0, cfg.ids.length - 1) : 0,
-    ans: r ? r.ans || {} : {},
+    ans: r?.grades ? r.ans || {} : {},
+    grades: r?.grades || {},
     t0: Date.now(),
     done: false,
     perm: {},
@@ -133,6 +134,21 @@ function freshState(cfg) {
 }
 
 export default function Quiz() {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
+  }, []);
+  if (!online) return <main role="status">Biletni ishlash uchun internetga ulaning.</main>;
+  return <OnlineQuiz />;
+}
+
+function OnlineQuiz() {
   const { t, tx, topicName, toast, openLightbox } = useApp();
   const loc = useLocation();
   const navigate = useNavigate();
@@ -162,13 +178,20 @@ export default function Quiz() {
     let bad = 0;
     for (const k in st.ans) {
       const q = Q(k);
-      if (q) st.ans[k] === q.c ? ok++ : bad++;
+      if (q) st.grades[k] ? ok++ : bad++;
     }
     return { ok, bad, answered: ok + bad };
   };
   const elapsed = () => (Date.now() - st.t0) / 1000;
   const reveal = (i) => st.done || (st.ans[i] != null && !SET.examView);
-  const perm = (i) => st.perm[i] || (st.perm[i] = SET.shufA ? shuffle(Q(i).o.map((_, k) => k)) : Q(i).o.map((_, k) => k));
+  const perm = (i) => {
+    if (!Q(i)) return [];
+    if (!st.perm[i]) {
+      const indices = Array.from({ length: Q(i).optionCount }, (_, index) => index);
+      st.perm[i] = SET.shufA ? shuffle(indices) : indices;
+    }
+    return st.perm[i];
+  };
   const vidAllowed = (q) => !!(cfg.c.video && hasLocalVideo(q) && !APP.unavailableVideos.includes(q.vid) && (FREE_VID.includes(q.ticket) || L.hasVideo()));
   const vidReady = (q) => vidAllowed(q) && !!APP.videoBase && !st.badVid[q.id];
 
@@ -233,7 +256,7 @@ export default function Quiz() {
     if (j < 0) return;
     if (j >= n()) return s.done ? showResult() : next();
     s.i = j;
-    if (cfg.c.persist) S.setMarathon({ order: cfg.ids, ans: s.ans, i: j });
+    if (cfg.c.persist) S.setMarathon({ order: cfg.ids, ans: s.ans, grades: s.grades, i: j });
     force();
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   };
@@ -248,19 +271,28 @@ export default function Quiz() {
     finish('done');
   };
 
-  const choose = (k) => {
+  const choose = async (k) => {
     const s = stRef.current;
     if (s.done || s.ans[s.i] != null) return;
     const i = s.i;
     const q = Q(i);
-    const ok = k === q.c;
+    if (!detail?.options || detail.id !== q.id || s.pending) return;
+    s.pending = true;
+    let ok;
+    try {
+      const result = await request('/content/quiz/' + encodeURIComponent(q.id) + '/answer', 'POST', { selected: k, version: detail.ver });
+      if (s !== stRef.current || s.done || i !== s.i) return;
+      ok = result.correct;
+    } catch (err) { toast(err.message); return; }
+    finally { s.pending = false; }
+    s.grades[i] = ok;
     s.ans[i] = k;
     S.answer(q.id, ok, cfg.mode);
     if (!ok && vidReady(q) && !SET.examView && !s.vid[i]) {
       s.vid[i] = 1;
       s.vidAuto[i] = 1;
     }
-    if (cfg.c.persist) S.setMarathon({ order: cfg.ids, ans: s.ans, i });
+    if (cfg.c.persist) S.setMarathon({ order: cfg.ids, ans: s.ans, grades: s.grades, i });
     if (!ok && navigator.vibrate) {
       try {
         navigator.vibrate(60);
@@ -297,7 +329,20 @@ export default function Quiz() {
   const empty = n() === 0;
   const sc = empty ? { ok: 0, bad: 0, answered: 0 } : score();
   const i = empty ? 0 : Math.min(st.i, n() - 1);
-  const q = empty ? null : Q(i);
+  const current = empty ? null : Q(i);
+  const id = current?.id;
+  const [detail, setDetail] = useState(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    request('/content/quiz/' + encodeURIComponent(id)).then(data => {
+      if (active) setDetail({ ...data, id });
+    }).catch(err => { if (active) setDetail({ id, error: err.message }); });
+    return () => { active = false; };
+  }, [id, retry]);
+  const q = current && { ...current, q: detail?.text, o: detail?.options };
+
   const a = empty ? null : st.ans[i];
   const answered = a != null;
   const rv = empty ? false : reveal(i);
@@ -439,7 +484,7 @@ export default function Quiz() {
   };
   const media = () => {
     if (!q) return null;
-    const wrong = answered && rv && a !== q.c;
+    const wrong = answered && rv && !st.grades[i];
     if (vidReady(q) && st.vid[i]) {
       const src = q.vid;
       return (
@@ -535,7 +580,7 @@ export default function Quiz() {
       >
         {cfg.ids.map((_, k) => {
           const v = st.ans[k];
-          const state = v == null ? '' : reveal(k) ? (v === Q(k).c ? 'ok' : 'bad') : 'ans';
+          const state = v == null ? '' : reveal(k) ? (st.grades[k] ? 'ok' : 'bad') : 'ans';
           const cur = k === st.i;
           const base = 'h-[30px] rounded-md border font-fh text-xs font-bold tabular-nums transition-colors hover:border-secline desk:h-9';
           let stateCls = 'border-line bg-low text-mute';
@@ -563,6 +608,9 @@ export default function Quiz() {
     );
   };
 
+  if (id && (detail?.id !== id || detail.error)) return <main role="status">
+    {detail?.id === id && detail.error ? <>{detail.error} <button onClick={() => setRetry(n => n + 1)}>Qayta urinish</button></> : 'Savol yuklanmoqda…'}
+  </main>;
   if (empty) {
     const saved = cfg.mode === 'saved';
     return (
@@ -669,7 +717,7 @@ export default function Quiz() {
             <div className="ga-opts flex flex-col gap-2 desk:gap-3" role="group">
               {perm(i).map((k, pos) => {
                 let cls = '';
-                if (rv) cls = k === q.c ? 'ok' : k === a ? 'bad' : 'dim';
+                if (rv) cls = k === a ? (st.grades[i] ? 'ok' : 'bad') : 'dim';
                 else if (k === a) cls = 'sel';
                 return (
                   <button

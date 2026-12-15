@@ -1,7 +1,6 @@
 import { APP } from './config.js';
 import { S } from './store.js';
-import { IDB } from './idb.js';
-import { bundledImg, getQD, needImgs } from './questions.js';
+import { bundledImg, getQD } from './questions.js';
 
 const cfetch = (f, o) =>
   fetch(APP.contentBase + f + (f.includes('?') ? '&' : '?') + 't=' + Date.now(), Object.assign({ cache: 'no-store' }, o));
@@ -28,7 +27,7 @@ export async function checkQuestions() {
   }
 }
 
-export async function updateQuestions(onProgress) {
+export async function updateQuestions() {
   if (!APP.contentBase) throw new Error('no-content');
   const d = await (await cfetch('questions.json')).json();
   if (!d || !Array.isArray(d.q) || !d.q.length || !Array.isArray(d.topics)) throw new Error('bad');
@@ -36,21 +35,6 @@ export async function updateQuestions(onProgress) {
     S.raw.del('qnew');
     return { status: 'latest' };
   }
-  const need = needImgs(d);
-  const have = new Set(await IDB.keys().catch(() => []));
-  const miss = need.filter((n) => !have.has(n));
-  for (let k = 0; k < miss.length; k++) {
-    onProgress && onProgress(k + 1, miss.length);
-    const r = await cfetch('img/' + encodeURIComponent(miss[k]));
-    if (!r.ok) throw new Error('img ' + miss[k]);
-    await IDB.put(miss[k], await r.blob());
-  }
-  const serialized = JSON.stringify(d);
-  S.raw.set('qdata', serialized);
-  if (S.raw.get('qdata') !== serialized) throw new Error('storage');
-  have.forEach((n) => {
-    if (!need.includes(n)) IDB.del(n).catch(() => {});
-  });
   S.raw.del('qnew');
   return { status: 'done', count: d.q.length };
 }

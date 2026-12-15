@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import { prisma } from "../config/database";
@@ -23,6 +25,13 @@ export const getStoredQuestionBank = async (): Promise<QuestionBankDocument | nu
   const stored = await prisma.siteSetting.findUnique({ where: { key: SETTING_KEY }, select: { value: true } });
   return stored ? parseStoredBank(stored.value) : null;
 };
+
+export async function readQuestionBank(): Promise<QuestionBankDocument> {
+  const stored = await getStoredQuestionBank();
+  if (stored) return stored;
+  const root = process.env.AVTOTEST_DATA_DIR || path.resolve(__dirname, "../../../Data");
+  return questionBankDocumentSchema.parse(JSON.parse(await readFile(path.join(root, "web/questions.json"), "utf8")));
+}
 
 export const updateQuestionBank = async (actorId: string, input: unknown): Promise<QuestionBankDocument> => {
   const update = questionBankUpdateSchema.parse(input);

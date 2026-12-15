@@ -15,12 +15,11 @@ export default defineConfig({
     },
   }],
   server: {
-    fs: { allow: [fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(new URL('../Data/web/', import.meta.url))] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/Data/**/questions.json', '**/bundled-data.js'], allow: [fileURLToPath(new URL('.', import.meta.url)), fileURLToPath(new URL('../Data/web/', import.meta.url))] },
     proxy: { '/api': `http://127.0.0.1:${backendPort}` },
   },
   build: {
     sourcemap: false,
-    rollupOptions: { output: { manualChunks: id => (id.replace(/\\/g, '/').endsWith('/Data/web/questions.json') ? 'questions' : undefined) } },
   },
   base: '/',
 });

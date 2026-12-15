@@ -482,7 +482,7 @@ export const openHls = async (token: string, name: string): Promise<MediaPlan> =
     headers: {
       "Content-Type": hlsContentType(file),
       "Content-Length": String(stat.size),
-      "Cache-Control": file.endsWith(".ts") || file.endsWith(".jpg") ? "private, max-age=86400, immutable" : "private, no-store",
+      "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Cross-Origin-Resource-Policy": "cross-origin",
     },

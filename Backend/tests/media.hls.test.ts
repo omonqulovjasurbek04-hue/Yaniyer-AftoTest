@@ -112,7 +112,7 @@ describe.skipIf(!enabled)("adaptive (HLS) lesson video", () => {
     expect(res.body.data.poster).toMatch(/\/poster\.jpg$/);
   });
 
-  it("streams the playlists, the segments and the poster with the right types; segments may be cached privately", async () => {
+  it("streams the playlists, segments and poster with private cache controls", async () => {
     const base = (await request(app).post(`/api/media/video/${videoId}/access`).set(bearer("paid"))).body.data.url.replace("master.m3u8", "");
     const master = await request(app).get(`${base}master.m3u8`);
     expect(master.status).toBe(200);
@@ -121,8 +121,10 @@ describe.skipIf(!enabled)("adaptive (HLS) lesson video", () => {
     const seg = await request(app).get(`${base}360p/seg_0.ts`);
     expect(seg.status).toBe(200);
     expect(seg.headers["content-type"]).toBe("video/mp2t");
-    expect(seg.headers["cache-control"]).toContain("immutable");
-    expect((await request(app).get(`${base}poster.jpg`)).headers["content-type"]).toBe("image/jpeg");
+    expect(seg.headers["cache-control"]).toBe("private, no-store");
+    const poster = await request(app).get(`${base}poster.jpg`);
+    expect(poster.headers["content-type"]).toBe("image/jpeg");
+    expect(poster.headers["cache-control"]).toBe("private, no-store");
     // Nothing outside the folder's known files, and no forged token.
     expect((await request(app).get(`${base}360p/seg_9.mp4`)).status).toBe(404);
     expect((await request(app).get(`${base}..%2F..%2Fpackage.json`)).status).toBe(404);

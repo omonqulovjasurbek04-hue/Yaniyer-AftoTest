@@ -1,19 +1,11 @@
-import bank from '../../../Data/web/questions.json';
+import { getQuestionBank } from './onlineQuestionBank.js';
 import { APP } from './config.js';
 import { S } from './store.js';
 import { L } from './license.js';
 import { IDB } from './idb.js';
 
-export const BUNDLED = bank;
-BUNDLED.ver = BUNDLED.ver || Date.parse(BUNDLED.built) || 0;
-
-export const bundledImg = new Set(BUNDLED.q.map((a) => a[6]).filter(Boolean));
-
-let QD = BUNDLED;
-try {
-    const u = JSON.parse(S.raw.get('qdata'));
-    if (u && Array.isArray(u.q) && u.ver > BUNDLED.ver) QD = u;
-} catch (e) { }
+const QD = getQuestionBank();
+export const bundledImg = new Set(QD.q.map(row => row.image).filter(Boolean));
 
 export const DLIMG = {};
 
@@ -28,19 +20,13 @@ export const imgSrc = (n) => {
 };
 
 export const questions = QD.q.map((a) => ({
-    id: a[0],
-    ticket: a[1],
-    n: a[2],
-    q: a[3],
-    o: a[4],
-    c: a[5],
-    _img: a[6] || null,
+    id: a.id, ticket: a.ticket, n: a.n, optionCount: a.optionCount,
+    _img: a.image || null,
     get img() {
         return imgSrc(this._img);
     },
-    topic: a[7],
-    ex: a[8] || null,
-    vid: a[9] || null,
+    topic: a.topic,
+    vid: a.video || null,
 }));
 
 export const FREE_T = APP.freeTickets || 2;
@@ -84,7 +70,7 @@ export const progress = (ids) => {
 
 export const getQD = () => QD;
 
-export const needImgs = (d) => [...new Set(d.q.map((a) => a[6]).filter((n) => n && !bundledImg.has(n)))];
+export const needImgs = (d) => [...new Set(d.q.map((a) => a.image).filter((n) => n && !bundledImg.has(n)))];
 
 export async function loadImgs() {
     for (const n of needImgs(QD)) {

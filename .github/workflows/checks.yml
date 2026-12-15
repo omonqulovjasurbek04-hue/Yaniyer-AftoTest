@@ -30,7 +30,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm audit --omit=dev --audit-level=high
-      - run: npx vitest run tests/media.hls.test.ts tests/publicVideos.test.ts tests/questionHls.test.ts tests/questionVideoAccess.test.ts tests/jwt-session.test.ts tests/adminTwoFactor.test.ts tests/idor.test.ts tests/videoFreeTickets.test.ts tests/retest-video-entitlement.test.ts tests/videoAnomaly.test.ts tests/videoConcurrency.test.ts
+      - run: npx vitest run tests/onlineTicket.test.ts tests/media.hls.test.ts tests/publicVideos.test.ts tests/questionHls.test.ts tests/questionVideoAccess.test.ts tests/jwt-session.test.ts tests/adminTwoFactor.test.ts tests/idor.test.ts tests/videoFreeTickets.test.ts tests/retest-video-entitlement.test.ts tests/videoAnomaly.test.ts tests/videoConcurrency.test.ts
 
   frontend:
     runs-on: ubuntu-latest
@@ -66,7 +66,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git grep -nI -E '(AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,})' -- ':!package-lock.json' ':!AAi.md'; then
+          if git grep -lI -E '(AKIA[0-9A-Z]{16}|n(ak|sk)_live_[A-Za-z0-9]{20,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,})' -- ':!package-lock.json' ':!AAi.md'; then
             echo "Potential credential pattern detected"
             exit 1
           fi

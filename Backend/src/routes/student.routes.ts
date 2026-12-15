@@ -23,7 +23,7 @@ const progressValue = z.discriminatedUnion("key", [
   z.object({ key: z.literal("saved"), value: ids }),
   z.object({ key: z.literal("tk"), value: z.record(z.string().regex(/^\d+$/), z.number().int().min(0).max(10000)).nullable() }),
   z.object({ key: z.literal("rec"), value: counts }),
-  z.object({ key: z.literal("mar"), value: z.object({ order: ids, ans: z.record(z.string(), z.number().int()), i: z.number().int() }).nullable() })
+  z.object({ key: z.literal("mar"), value: z.object({ order: ids, grades: z.record(z.string(), z.boolean()).optional(), ans: z.record(z.string(), z.number().int()), i: z.number().int() }).nullable() })
 ]);
 router.get("/me/avtotest", asyncHandler(async (req: AuthRequest, res: Response) => {
   const rows = await prisma.avtotestProgress.findMany({ where: { userId: requireUserId(req) } });

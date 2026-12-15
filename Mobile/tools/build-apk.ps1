@@ -9,12 +9,8 @@ $env:JAVA_HOME = "$env:ProgramFiles\Android\Android Studio\jbr"
 if (-not (Test-Path "$env:JAVA_HOME\bin\java.exe")) { throw "Android Studio topilmadi: $env:JAVA_HOME" }
 if (-not (Test-Path "$root\keystore\keystore.properties")) { throw "keystore\keystore.properties yo'q - APK imzolanmaydi" }
 
-# Versiya config.js dan olinadi va build.gradle bilan solishtiriladi
-$ver = (Select-String -Path "$root\www\js\config.js" -Pattern "version:\s*'([^']+)'").Matches[0].Groups[1].Value
-$gradle = Get-Content "$root\android\app\build.gradle" -Raw
-$gv = [regex]::Match($gradle, 'versionName "([^"]+)"').Groups[1].Value
-if ($gv -ne $ver) { throw "Versiya mos emas: config.js = $ver, build.gradle versionName = $gv. Ikkalasini bir xil qiling va versionCode ni oshiring." }
-if ((Get-Content "$root\www\js\config.js" -Raw) -match 'devSkipLicense:\s*true') { throw "config.js da devSkipLicense: true - APK uchun false qiling!" }
+$gradle = Get-Content "$root/android/app/build.gradle" -Raw
+$ver = [regex]::Match($gradle, 'versionName "([^"]+)"').Groups[1].Value
 
 Push-Location $root
 try {

@@ -72,6 +72,8 @@ describe("S3 storage driver", () => {
     expect(stored?.body.equals(content)).toBe(true);
     expect(stored?.type).toBe("application/pdf");
     expect(stored?.cache).toBe("private, no-store");
+    const url = await storage.driver().signedUrl?.(key, 120, "application/pdf");
+    expect(new URL(url ?? "").searchParams.get("response-cache-control")).toBe("private, no-store");
     expect(seen.every((r) => r.auth)).toBe(true); // every request is SigV4-signed
 
     expect(await storage.statObject(key)).toEqual({ size: content.length });

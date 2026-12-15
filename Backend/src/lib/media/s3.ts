@@ -74,8 +74,7 @@ export const s3Driver = (): StorageDriver => ({
       Bucket: env.S3_BUCKET,
       Key: assertKey(key),
       ...(contentType ? { ResponseContentType: contentType } : {}),
-      // The browser may keep a segment for the life of the link; it never changes.
-      ResponseCacheControl: "private, max-age=86400, immutable",
+      ResponseCacheControl: "private, no-store",
     });
     return getSignedUrl(s3(), command, { expiresIn });
   },
