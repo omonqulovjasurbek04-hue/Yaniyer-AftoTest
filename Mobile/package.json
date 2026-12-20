@@ -18,6 +18,6 @@
     "@capacitor/device": "^8.0.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.6.2"
+    "@capacitor/cli": "^9.2.0"
   }
 }
