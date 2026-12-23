@@ -34,6 +34,8 @@ services:
         value: https://yaniyer-afto-test.vercel.app,https://eavto-test-uz-y3zp.onrender.com
       - key: PUBLIC_API_ORIGIN
         value: https://eavto-test-uz-api-7p8o.onrender.com
+      - key: CONTENT_IMAGE_BASE_URL
+        value: https://eavto-test-uz-api-7p8o.onrender.com/api/content/ticket-images
       - key: REFRESH_COOKIE_SAMESITE
         value: strict
       # Static-site rewrite + Render's load balancer stand in front of the API.

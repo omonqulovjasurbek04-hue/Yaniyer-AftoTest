@@ -6,6 +6,7 @@ import cors from "cors";
 import morgan from "morgan";
 
 import { env } from "./config/env";
+import { quizImageUrl } from "./lib/media/s3";
 import { prisma } from "./config/database";
 import authRoutes from "./routes/auth.routes";
 import userRoutes from "./routes/user.routes";
@@ -229,6 +230,15 @@ app.get("/api/content/settings.json", asyncHandler(async (_req, res) => {
     localVideoIds: clips.map((clip) => clip.id),
   });
 }));
+app.get("/api/content/ticket-images/:name", asyncHandler(async (req, res) => {
+  if (env.STORAGE_DRIVER !== "s3") throw notFound("Image not found");
+  const url = await quizImageUrl(String(req.params.name));
+  if (!url) throw notFound("Image not found");
+  res.set("Cache-Control", "private, no-store");
+  res.set("Cross-Origin-Resource-Policy", "cross-origin");
+  res.redirect(302, url);
+}));
+
 app.use(
   "/api/content/img",
   (req, res, next) => {
@@ -236,7 +246,8 @@ app.use(
     res.removeHeader("Access-Control-Allow-Credentials");
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     const name = req.path.replace(/^\/+/, "");
-    if (env.CONTENT_IMAGE_BASE_URL && name && !name.includes("/") && !name.includes("..")) {
+    if (env.CONTENT_IMAGE_BASE_URL && name && !name.includes("/") && !name.includes("..")
+        && !(env.CONTENT_IMAGE_BASE_URL.endsWith("/api/content/ticket-images") && !name.endsWith(".webp"))) {
       res.setHeader("Cache-Control", "public, max-age=3600");
       res.redirect(302, `${env.CONTENT_IMAGE_BASE_URL}/${encodeURIComponent(name)}`);
       return;

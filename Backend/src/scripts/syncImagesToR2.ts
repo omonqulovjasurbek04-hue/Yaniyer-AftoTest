@@ -52,7 +52,8 @@ async function main() {
     }
   }
 
-  const files = (await fsp.readdir(imgDir)).filter((name) => /\.(webp|png|jpe?g)$/i.test(name)).sort();
+  const extensions = hasFlag("webp-only") ? /\.webp$/i : /\.(webp|png|jpe?g)$/i;
+  const files = (await fsp.readdir(imgDir)).filter((name) => extensions.test(name)).sort();
   const plan = files.map((name) => {
     const isBrand = /^(logo|logo2|brand)\.(webp|png|jpe?g)$/i.test(name);
     const topic = topicByImage.get(name);

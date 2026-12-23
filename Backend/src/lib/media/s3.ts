@@ -32,6 +32,14 @@ const isNotFound = (err: unknown) => {
 /** Longest validity of a presigned link that S3 (and R2) accept. */
 const MAX_PRESIGN_SECONDS = 7 * 24 * 3600;
 
+/** Public quiz illustrations only. Never sign arbitrary keys from the private media bucket. */
+export async function quizImageUrl(name: string): Promise<string | null> {
+  const banner = /^(?:brand|logo2?)\.webp$/.test(name);
+  if (!banner && !/^\d+(?:-\d+){1,2}(?: \(1\))?\.webp$/.test(name)) return null;
+  const command = new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: (banner ? "banners/" : "tests/") + name });
+  return getSignedUrl(s3(), command, { expiresIn: 300 });
+}
+
 /**
  * S3-compatible bucket (AWS S3, Cloudflare R2, MinIO). Objects are private: the API checks access and
  * then either streams them or hands out a short-lived presigned link (see signedUrl).
