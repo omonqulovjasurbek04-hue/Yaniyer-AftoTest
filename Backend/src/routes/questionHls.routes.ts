@@ -18,6 +18,7 @@ import { prisma } from "../config/database";
 import { videoAccessRateLimiter } from "../middleware/rateLimit.middleware";
 import { readCookie } from "../utils/cookies";
 import { redactUrl } from "../utils/redact";
+import { forwardedClientIp } from "../utils/clientInfo";
 
 export const questionHlsRoutes = Router();
 const settingsFile = path.resolve(process.env.AVTOTEST_DATA_DIR || path.join(__dirname, "../../../Data"), "web", "settings.json");
@@ -242,7 +243,7 @@ questionHlsRoutes.get("/session/play/:id/:file(*)", asyncHandler(async (req, res
     return res.sendStatus(403);
   }
   const kind = isKeyFile(file) ? "key" : file.endsWith(".m3u8") ? "playlist" : "segment";
-  if (await recordVideoFetch({ userId: claims.userId, sessionId: claims.sessionId, assetId: `question:${id}`, ip: req.ip ?? "", file: kind })) {
+  if (await recordVideoFetch({ userId: claims.userId, sessionId: claims.sessionId, assetId: `question:${id}`, ip: forwardedClientIp(req), file: kind })) {
     logDenied(req, { assetId: `question:${id}`, reason: "suspicious", userId: claims.userId, sessionId: claims.sessionId });
     return res.sendStatus(403);
   }

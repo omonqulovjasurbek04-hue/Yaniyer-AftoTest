@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import express, { Application, Request, Response, NextFunction } from "express";
@@ -146,20 +145,7 @@ const health = async (_req: Request, res: Response): Promise<void> => {
 };
 
 // Liveness (process is up, no database) vs readiness (database reachable) for orchestrators.
-app.get("/api/health/live", (req: Request, res: Response) => {
-  // TEMPORARY proxy-chain diagnostic (shape only, 6-char hashes, never raw IPs). Remove after the client-IP fix.
-  if (req.query.ipdiag === "1") {
-    const h = (v?: string) => (v ? crypto.createHash("sha256").update(v.trim()).digest("hex").slice(0, 6) : "-");
-    const xff = (req.get("x-forwarded-for") ?? "").split(",").filter(Boolean);
-    res.set("Cache-Control", "no-store");
-    return res.json({
-      xff: xff.map(h),
-      ip: h(req.ip),
-      cf: h(req.get("cf-connecting-ip")),
-      tci: h(req.get("true-client-ip")),
-      xri: h(req.get("x-real-ip")),
-    });
-  }
+app.get("/api/health/live", (_req: Request, res: Response) => {
   res.json({ success: true, status: "alive" });
 });
 app.get("/health", asyncHandler(health));
